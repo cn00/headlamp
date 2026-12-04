@@ -14,8 +14,15 @@
  * limitations under the License.
  */
 
+import AddIcon from '@mui/icons-material/Add';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Collapse from '@mui/material/Collapse';
+import IconButton from '@mui/material/IconButton';
+import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
 import { Base64 } from 'js-base64';
 import _ from 'lodash';
 import React from 'react';
@@ -28,40 +35,82 @@ import { AppDispatch } from '../../redux/stores/store';
 import EmptyContent from '../common/EmptyContent';
 import { DetailsGrid, SecretField } from '../common/Resource';
 import { SectionBox } from '../common/SectionBox';
+import SectionHeader from '../common/SectionHeader';
 import { NameValueTable, NameValueTableRow } from '../common/SimpleTable';
+
+interface SecretDataRow {
+  id: string;
+  key: string;
+  value: string;
+}
 
 interface SecretDataSectionProps {
   /** The Secret resource whose data fields are displayed and edited. */
   item: Secret;
 }
 
+function toRows(data: Record<string, string>): SecretDataRow[] {
+  return Object.entries(data).map(([key, value], index) => ({
+    id: `existing-${index}`,
+    key,
+    value,
+  }));
+}
+
+function toRecord(rows: SecretDataRow[]): Record<string, string> {
+  return Object.fromEntries(rows.map(({ key, value }) => [key, value]));
+}
+
+function hasInvalidKeys(rows: SecretDataRow[]): boolean {
+  return rows.some(
+    (row, index) =>
+      !row.key.trim() ||
+      rows.some((other, otherIndex) => otherIndex !== index && other.key === row.key)
+  );
+}
+
+function decodeValue(value: string): string {
+  try {
+    return Base64.decode(value);
+  } catch {
+    return '';
+  }
+}
+
 function SecretDataSection({ item }: SecretDataSectionProps) {
   const { t } = useTranslation();
   const dispatch: AppDispatch = useDispatch();
 
-  const [data, setData] = React.useState<Record<string, string>>(() =>
-    _.cloneDeep(item.data || {})
-  );
+  const [rows, setRows] = React.useState(() => toRows(_.cloneDeep(item.data || {})));
   const [isDirty, setIsDirty] = React.useState(false);
   const lastDataRef = React.useRef<Record<string, string>>(_.cloneDeep(item.data || {}));
+  const nextRowId = React.useRef(0);
+  const [filter, setFilter] = React.useState('');
+  const [collapsed, setCollapsed] = React.useState(false);
+  const normalizedFilter = filter.trim().toLowerCase();
+  const filteredRows = rows.filter(row => {
+    const plainValue = decodeValue(row.value);
+    return (
+      row.key.toLowerCase().includes(normalizedFilter) ||
+      plainValue.toLowerCase().includes(normalizedFilter)
+    );
+  });
 
   React.useEffect(() => {
     const newData = _.cloneDeep(item.data || {});
     if (!isDirty && !_.isEqual(newData, lastDataRef.current)) {
-      setData(newData);
+      setRows(toRows(newData));
       lastDataRef.current = newData;
     }
   }, [item.data, isDirty]);
 
-  const handleFieldChange = (key: string, newValue: string) => {
-    setData(prev => {
-      const nextData = { ...prev, [key]: Base64.encode(newValue) };
-      setIsDirty(!_.isEqual(nextData, lastDataRef.current));
-      return nextData;
-    });
+  const updateRows = (nextRows: SecretDataRow[]) => {
+    setRows(nextRows);
+    setIsDirty(!_.isEqual(toRecord(nextRows), lastDataRef.current));
   };
 
   const handleSave = () => {
+    const data = toRecord(rows);
     const updatedSecret = { ...item.jsonData, data };
     dispatch(
       clusterAction(() => item.update(updatedSecret), {
@@ -83,33 +132,114 @@ function SecretDataSection({ item }: SecretDataSectionProps) {
     setIsDirty(false);
   };
 
-  const mainRows: NameValueTableRow[] = Object.entries(data).map(([key, val]) => ({
-    name: key,
-    nameID: key,
-    value: (
-      <SecretField
-        value={val}
-        nameID={key}
-        onChange={(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-          handleFieldChange(key, e.target.value)
-        }
-      />
-    ),
-  }));
+  const handleAdd = () => {
+    setFilter('');
+    setCollapsed(false);
+    updateRows([...rows, { id: `new-${nextRowId.current++}`, key: '', value: '' }]);
+  };
+
+  const mainRows: NameValueTableRow[] = filteredRows.map(row => {
+    const keyIsInvalid =
+      !row.key.trim() || rows.some(other => other.id !== row.id && other.key === row.key);
+
+    return {
+      name: (
+        <TextField
+          inputProps={{ 'aria-label': t('Key') }}
+          value={row.key}
+          error={keyIsInvalid}
+          helperText={keyIsInvalid ? t('Key must be unique and non-empty') : undefined}
+          variant="standard"
+          fullWidth
+          onChange={event =>
+            updateRows(
+              rows.map(current =>
+                current.id === row.id ? { ...current, key: event.target.value } : current
+              )
+            )
+          }
+        />
+      ),
+      nameID: row.key,
+      value: (
+        <SecretField
+          value={row.value}
+          nameID={row.key}
+          onChange={(event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+            updateRows(
+              rows.map(current =>
+                current.id === row.id
+                  ? { ...current, value: Base64.encode(event.target.value) }
+                  : current
+              )
+            )
+          }
+        />
+      ),
+    };
+  });
 
   return (
-    <SectionBox title={t('translation|Data')}>
-      {mainRows.length === 0 ? (
-        <EmptyContent>{t('No data in this secret')}</EmptyContent>
-      ) : (
-        <>
+    <SectionBox
+      title={
+        <SectionHeader
+          title={t('translation|Data')}
+          headerStyle="subsection"
+          titleSideActions={[
+            <Tooltip key="collapse" title={collapsed ? t('Expand') : t('Collapse')}>
+              <IconButton
+                size="small"
+                aria-label={
+                  collapsed
+                    ? t('Expand {{ group }}', { group: t('translation|Data') })
+                    : t('Collapse {{ group }}', { group: t('translation|Data') })
+                }
+                aria-expanded={!collapsed}
+                onClick={() => setCollapsed(current => !current)}
+              >
+                {collapsed ? <ExpandMoreIcon /> : <ExpandLessIcon />}
+              </IconButton>
+            </Tooltip>,
+            <Tooltip key="add" title={t('Add')}>
+              <IconButton size="small" aria-label={t('Add')} onClick={handleAdd}>
+                <AddIcon />
+              </IconButton>
+            </Tooltip>,
+          ]}
+          actions={[
+            <TextField
+              key="filter"
+              size="small"
+              value={filter}
+              placeholder={t('Filter by Key or Value')}
+              inputProps={{ 'aria-label': t('Filter by Key or Value') }}
+              onChange={event => setFilter(event.target.value)}
+              sx={{ width: { xs: '100%', sm: 360 } }}
+            />,
+          ]}
+        />
+      }
+    >
+      <Collapse in={!collapsed}>
+        {rows.length === 0 ? (
+          <EmptyContent>{t('No data in this secret')}</EmptyContent>
+        ) : filteredRows.length === 0 ? (
+          <EmptyContent>{t('No matching data')}</EmptyContent>
+        ) : (
           <NameValueTable rows={mainRows} />
-          <Box mt={2} display="flex" justifyContent="flex-end">
-            <Button variant="contained" color="primary" onClick={handleSave}>
-              {t('translation|Save')}
-            </Button>
-          </Box>
-        </>
+        )}
+      </Collapse>
+      {(rows.length > 0 || isDirty) && (
+        <Box mt={2} display="flex" justifyContent="flex-end">
+          <Button
+            variant="contained"
+            color="primary"
+            onClick={handleSave}
+            disabled={hasInvalidKeys(rows) || !isDirty}
+          >
+            {t('translation|Save')}
+          </Button>
+        </Box>
       )}
     </SectionBox>
   );
