@@ -19,18 +19,8 @@ on:
       - main
       - rc-*
       - testing-rc-*
-    paths:
-    - 'frontend/**'
-    - Makefile
-    - '.github/**'
-    - 'app/**'
-    - 'backend/**'
-    - 'tools/run-backend.js'
-    - 'tools/build-backend.js'
-    - 'tools/build-backend.go'
-    - 'tools/check-backend-debug/**'
-    - 'tools/build-dependencies.test.js'
-    - 'package.json'
+    tags:
+      - '**'
 
 permissions:
   contents: read
@@ -64,6 +54,8 @@ jobs:
       run: make app-test
     - name: Verify native backend build flags
       run: node --test --test-name-pattern="native build entrypoints" tools/build-dependencies.test.js
+    - name: Test portable release publishing
+      run: node --test .github/scripts/portable-release.test.js
     - name: Verify OAuth callback coverage
       run: npm --prefix app run test:oauth-coverage
     - name: Run tsc type checker
@@ -108,6 +100,32 @@ jobs:
         npm --prefix app/e2e-tests ci
         npm --prefix app/e2e-tests exec -- playwright install --with-deps chromium
           xvfb-run npm run app:test:e2e -- backendToken.spec.ts
+    - name: Create portable Linux ZIPs
+      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name != 'latest'))
+      run: |
+        set -euo pipefail
+        temp_dir=$(mktemp -d)
+        trap 'rm -rf "$temp_dir"' EXIT
+        for arch in x64 arm64 armv7l; do
+          shopt -s nullglob
+          tarballs=(app/dist/Headlamp*-linux-"$arch".tar.gz)
+          if [ "${#tarballs[@]}" -ne 1 ]; then
+            echo "::error::Expected one Linux $arch tarball, found ${#tarballs[@]}"
+            exit 1
+          fi
+          mkdir "$temp_dir/$arch"
+          tar -xzf "${tarballs[0]}" -C "$temp_dir/$arch"
+          test -n "$(find "$temp_dir/$arch" -type f -name headlamp-server -print -quit)"
+          (cd "$temp_dir/$arch" && zip -qry "$GITHUB_WORKSPACE/app/dist/Headlamp-portable-linux-$arch.zip" .)
+          unzip -tq "app/dist/Headlamp-portable-linux-$arch.zip"
+        done
+    - name: Upload portable Linux ZIPs
+      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name != 'latest'))
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: portable-linux
+        path: app/dist/Headlamp-portable-linux-*.zip
+        if-no-files-found: error
   build-windows:
     strategy:
       matrix:
@@ -160,6 +178,53 @@ jobs:
     - name: Verify Windows build
       shell: pwsh
       run: npm run app:verify-build-windows
+    - name: Create portable Windows ZIP
+      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name != 'latest'))
+      shell: pwsh
+      env:
+        ARCH: ${{ matrix.arch }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $unpacked = if ($env:ARCH -eq 'x64') { 'app/dist/win-unpacked' } else { 'app/dist/win-arm64-unpacked' }
+        if (-not (Test-Path "$unpacked/resources/headlamp-server.exe")) {
+          throw "Packaged backend not found in $unpacked"
+        }
+        $archive = Join-Path $env:GITHUB_WORKSPACE "app/dist/Headlamp-portable-win-$env:ARCH.zip"
+        Add-Type -AssemblyName System.IO.Compression
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $source = (Resolve-Path $unpacked).Path
+        $zip = [System.IO.Compression.ZipFile]::Open($archive, [System.IO.Compression.ZipArchiveMode]::Create)
+        try {
+          Get-ChildItem -LiteralPath $source -Force -Recurse | ForEach-Object {
+            $name = $_.FullName.Substring($source.Length + 1).Replace('\', '/')
+            if ($_.PSIsContainer) {
+              $null = $zip.CreateEntry("$name/")
+            } else {
+              $null = [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $name)
+            }
+          }
+        } finally {
+          $zip.Dispose()
+        }
+        $zip = [System.IO.Compression.ZipFile]::OpenRead($archive)
+        try {
+          if (-not $zip.GetEntry('resources/headlamp-server.exe')) {
+            throw 'Packaged backend not found in portable ZIP'
+          }
+          foreach ($entry in $zip.Entries) {
+            $stream = $entry.Open()
+            try { $stream.CopyTo([System.IO.Stream]::Null) } finally { $stream.Dispose() }
+          }
+        } finally {
+          $zip.Dispose()
+        }
+    - name: Upload portable Windows ZIP
+      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name != 'latest'))
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: portable-win-${{ matrix.arch }}
+        path: app/dist/Headlamp-portable-win-${{ matrix.arch }}.zip
+        if-no-files-found: error
   build-mac:
     runs-on: macos-latest
     strategy:
@@ -191,8 +256,22 @@ jobs:
     - name: App Mac
       env:
         GOFLAGS: -trimpath=false -ldflags=-compressdwarf=false
+        CSC_FOR_PULL_REQUEST: 'true'
       run: |
-        make app-mac
+        make app-prepare
+        npm --prefix app run package -- --mac -c.mac.identity=-
+    - name: Verify macOS ad-hoc signatures
+      run: |
+        set -euo pipefail
+        for dir in app/dist/mac app/dist/mac-arm64; do
+          bundles=("$dir"/*.app)
+          if [ "${#bundles[@]}" -ne 1 ] || [ ! -d "${bundles[0]}" ]; then
+            echo "::error::Expected one macOS app bundle in $dir"
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "${bundles[0]}"
+          codesign --display --verbose=2 "${bundles[0]}" 2>&1 | grep -Fx 'Signature=adhoc'
+        done
     - name: Verify packaged backend debug information
       run: go run tools/check-backend-debug/main.go app/dist
     - name: Install desktop e2e dependencies
@@ -201,3 +280,87 @@ jobs:
       run: npm run app:test:e2e -- tests/pluginSecureStorage.spec.ts --grep "migrates legacy GitHub"
     - name: Verify Mac build
       run: npm run app:verify-build-mac
+    - name: Create portable macOS ZIPs
+      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name != 'latest'))
+      run: |
+        set -euo pipefail
+        temp_dir=$(mktemp -d)
+        trap 'rm -rf "$temp_dir"' EXIT
+        for arch in x64 arm64; do
+          dir=app/dist/mac
+          if [ "$arch" = arm64 ]; then dir=app/dist/mac-arm64; fi
+          bundles=("$dir"/*.app)
+          if [ "${#bundles[@]}" -ne 1 ] || [ ! -d "${bundles[0]}" ]; then
+            echo "::error::Expected one macOS $arch app bundle in $dir"
+            exit 1
+          fi
+          test -f "${bundles[0]}/Contents/Resources/headlamp-server"
+          ditto -c -k --sequesterRsrc --keepParent "${bundles[0]}" "app/dist/Headlamp-portable-mac-$arch.zip"
+          unzip -tq "app/dist/Headlamp-portable-mac-$arch.zip"
+          mkdir "$temp_dir/$arch"
+          ditto -x -k "app/dist/Headlamp-portable-mac-$arch.zip" "$temp_dir/$arch"
+          extracted=("$temp_dir/$arch"/*.app)
+          if [ "${#extracted[@]}" -ne 1 ] || [ ! -d "${extracted[0]}" ]; then
+            echo "::error::Expected one macOS $arch app bundle in ZIP"
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "${extracted[0]}"
+          codesign --display --verbose=2 "${extracted[0]}" 2>&1 | grep -Fx 'Signature=adhoc'
+        done
+    - name: Upload portable macOS ZIPs
+      if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name != 'latest'))
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: portable-mac
+        path: app/dist/Headlamp-portable-mac-*.zip
+        if-no-files-found: error
+
+  publish-portable:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name != 'latest'))
+    needs: [build-linux, build-windows, build-mac]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+    - name: Download portable ZIPs
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: portable-*
+        path: portable
+        merge-multiple: true
+    - name: Publish portable ZIPs
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        REF_TYPE: ${{ github.ref_type }}
+        REF_NAME: ${{ github.ref_name }}
+      run: |
+        set -euo pipefail
+        for file in \
+          Headlamp-portable-linux-{x64,arm64,armv7l}.zip \
+          Headlamp-portable-win-{x64,arm64}.zip \
+          Headlamp-portable-mac-{x64,arm64}.zip; do
+          test -s "portable/$file"
+        done
+        if [ "$REF_TYPE" = branch ]; then
+          main_sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          if [ "$main_sha" != "$GITHUB_SHA" ]; then
+            echo "::error::main has advanced; refusing to publish an older build"
+            exit 1
+          fi
+          tag=latest
+          if ! gh release view "$tag" --repo "$REPO" > /dev/null 2>&1; then
+            gh release create "$tag" --repo "$REPO" --target "$GITHUB_SHA" \
+              --title "Latest development build" --notes "Automated build from main. macOS packages use ad-hoc signatures and are not notarized; other packages are not officially signed." \
+              --prerelease --latest=false
+          fi
+          gh api --method PATCH "repos/$REPO/git/refs/tags/latest" \
+            -f "sha=$GITHUB_SHA" -F force=true > /dev/null
+        else
+          tag=$REF_NAME
+          if ! gh release view "$tag" --repo "$REPO" > /dev/null 2>&1; then
+            gh release create "$tag" --repo "$REPO" --verify-tag --title "$tag" \
+              --notes "macOS packages use ad-hoc signatures and are not notarized; other packages are not officially signed."
+          fi
+        fi
+        gh release upload "$tag" portable/Headlamp-portable-*.zip --repo "$REPO" --clobber
