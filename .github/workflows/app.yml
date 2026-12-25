@@ -226,7 +226,6 @@ jobs:
         path: app/dist/Headlamp-portable-win-${{ matrix.arch }}.zip
         if-no-files-found: error
   build-mac:
-    if: false
     runs-on: macos-latest
     strategy:
       matrix:
@@ -317,8 +316,7 @@ jobs:
         if-no-files-found: error
 
   publish-portable:
-    if: false
-    # if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name != 'latest'))
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || (github.ref_type == 'tag' && github.ref_name != 'latest'))
     needs: [build-linux, build-windows, build-mac]
     runs-on: ubuntu-22.04
     permissions:
