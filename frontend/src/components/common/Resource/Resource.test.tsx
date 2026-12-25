@@ -39,6 +39,8 @@ import {
   buildEnvironmentVariables,
   ConditionsTable,
   ContainerEnvironmentVariables,
+  ContainerInfo,
+  ContainersSection,
   DataField,
   DetailsGrid,
   extractEnvVarReferences,
@@ -46,6 +48,55 @@ import {
   SectionGrid,
   VolumeMounts,
 } from './Resource';
+
+it('shows only explicitly configured container stop signals', () => {
+  const { rerender } = render(
+    <TestContext>
+      <ThemedContext>
+        <ContainerInfo
+          container={{ ...container, lifecycle: { stopSignal: 'SIGUSR1' } }}
+          resource={null}
+        />
+      </ThemedContext>
+    </TestContext>
+  );
+  expect(screen.getByText('Stop Signal')).toBeVisible();
+  expect(screen.getByText('SIGUSR1')).toBeVisible();
+  rerender(
+    <TestContext>
+      <ThemedContext>
+        <ContainerInfo container={container} resource={null} />
+      </ThemedContext>
+    </TestContext>
+  );
+  expect(screen.queryByText('Stop Signal')).not.toBeInTheDocument();
+});
+
+it('shows configured writable-cgroup and OCI seccomp options', () => {
+  render(
+    <TestContext>
+      <ThemedContext>
+        <ContainerInfo
+          container={{
+            ...container,
+            securityContext: {
+              cgroupOptions: { mountMode: 'ReadWrite' },
+              seccompProfile: {
+                type: 'OCI',
+                oci: { ref: 'registry.example.com/security/app@sha256:abc' },
+              },
+            },
+          }}
+          resource={null}
+        />
+      </ThemedContext>
+    </TestContext>
+  );
+  expect(screen.getByText('Cgroup Mount Mode')).toBeVisible();
+  expect(screen.getByText('ReadWrite')).toBeVisible();
+  expect(screen.getByText('Seccomp Profile')).toBeVisible();
+  expect(screen.getByText('OCI: registry.example.com/security/app@sha256:abc')).toBeVisible();
+});
 
 vi.mock('@monaco-editor/react', () => ({
   default: ({
@@ -123,6 +174,7 @@ describe('ConditionsTable', () => {
             status: 'True',
             lastTransitionTime: '2025-01-01T00:00:00Z',
             lastUpdateTime: 0,
+            lastHeartbeatTime: '2026-01-02T00:00:00Z',
           },
           {
             type: 'Null',
@@ -159,6 +211,31 @@ describe('ConditionsTable', () => {
     );
     expect(nullUpdateCell).toHaveTextContent('-');
     expect(undefinedUpdateCell).toHaveTextContent('-');
+  });
+
+  it('shows a node condition heartbeat as its last update', () => {
+    const resource = {
+      kind: 'Node',
+      metadata,
+      status: {
+        conditions: [
+          {
+            type: 'DrainInProgress',
+            status: 'True',
+            lastHeartbeatTime: '2026-01-02T00:00:00Z',
+          },
+        ],
+      },
+    };
+    render(
+      <TestContext>
+        <ThemedContext>
+          <ConditionsTable resource={resource} />
+        </ThemedContext>
+      </TestContext>
+    );
+    const cell = within(screen.getAllByRole('row')[1]).getAllByRole('cell')[3];
+    expect(cell.querySelector('p')).toHaveAttribute('aria-label', '2026-01-02T00:00:00.000Z');
   });
 });
 
@@ -894,6 +971,66 @@ describe('ConditionsTable', () => {
       '-',
       'GateOpen',
     ]);
+  });
+});
+
+describe('ContainersSection', () => {
+  const initContainer: KubeContainer = {
+    name: 'wait-for-config',
+    image: 'busybox',
+    imagePullPolicy: 'IfNotPresent',
+  };
+  const sidecar: KubeContainer = {
+    name: 'log-shipper',
+    image: 'busybox',
+    imagePullPolicy: 'IfNotPresent',
+    restartPolicy: 'Always',
+  };
+
+  function renderSection(resource: any) {
+    render(
+      <TestContext>
+        <ThemedContext>
+          <ContainersSection resource={resource} />
+        </ThemedContext>
+      </TestContext>
+    );
+  }
+
+  it('shows the init and sidecar containers from a workload pod template', () => {
+    renderSection({
+      kind: 'Deployment',
+      metadata,
+      spec: {
+        template: {
+          spec: { containers: [container], initContainers: [initContainer, sidecar] },
+        },
+      },
+    });
+
+    expect(screen.getByRole('heading', { name: 'Container Spec' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Init Containers' })).toBeInTheDocument();
+    expect(screen.getByText('app')).toBeInTheDocument();
+    expect(screen.getByText('wait-for-config')).toBeInTheDocument();
+    expect(screen.getByText('log-shipper')).toBeInTheDocument();
+  });
+
+  it('shows the init containers of a pod', () => {
+    renderSection({ ...pod, spec: { ...pod.spec, initContainers: [initContainer] } });
+
+    expect(screen.getByRole('heading', { name: 'Init Containers' })).toBeInTheDocument();
+    expect(screen.getByText('wait-for-config')).toBeInTheDocument();
+  });
+
+  it('has no Init Containers section when the workload has none', () => {
+    renderSection({
+      kind: 'Deployment',
+      metadata,
+      spec: { template: { spec: { containers: [container] } } },
+    });
+
+    expect(screen.getByText('app')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Init Containers' })).not.toBeInTheDocument();
   });
 });
 
