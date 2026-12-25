@@ -356,7 +356,7 @@ test.describe('desktop backend token', () => {
       window.location.hash = `#/c/${name}`;
     }, clusterName);
     await electronPage.waitForURL(new RegExp(`/c/${clusterName}`));
-    await electronPage.getByText('Namespaces', { exact: true }).click();
+    await electronPage.getByRole('button', { name: 'Namespaces', exact: true }).click();
 
     const response = await responsePromise;
     expect(response.status()).toBe(200);
