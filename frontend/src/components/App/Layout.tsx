@@ -297,7 +297,7 @@ export default function Layout({}: LayoutProps) {
   }
 
   const content = (
-    <AllowedNamespacesSelectorProvider clusters={clustersToResolve}>
+    <>
       <Link
         href="#main"
         sx={{

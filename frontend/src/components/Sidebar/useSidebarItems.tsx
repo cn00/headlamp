@@ -14,16 +14,14 @@
  * limitations under the License.
  */
 
-import { useTheme } from '@mui/material/styles';
 import _ from 'lodash';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getClusterAppearanceFromMeta } from '../../helpers/clusterAppearance';
 import { hasConfiguredClusterSources } from '../../helpers/clusterPresentation';
 import { isElectron } from '../../helpers/isElectron';
 import { useClusterPresentation } from '../../helpers/useClusterPresentation';
 import { formatClusterPathParam } from '../../lib/cluster';
-import { useClustersConf, useSelectedClusters } from '../../lib/k8s';
+import { useSelectedClusters } from '../../lib/k8s';
 import ClusterTrustBundle from '../../lib/k8s/clusterTrustBundle';
 import CRD from '../../lib/k8s/crd';
 import DeviceClass from '../../lib/k8s/deviceClass';
@@ -38,7 +36,6 @@ import { createRouteURL } from '../../lib/router/createRouteURL';
 import { useTypedSelector } from '../../redux/hooks';
 import { selectEffectiveSettings } from '../../settings/useAdminSettings';
 import { DefaultSidebars, SidebarEntryProps, SidebarItemProps } from '.';
-import ClusterBadge from './ClusterBadge';
 
 /** Iterates over every entry in the list, including children */
 const forEachEntry = (items: SidebarItemProps[], cb: (item: SidebarItemProps) => void) => {
@@ -71,13 +68,11 @@ export const useSidebarItems = (sidebarName: string = DefaultSidebars.IN_CLUSTER
   const customSidebarEntries = useTypedSelector(state => state.sidebar.entries);
   const customSidebarFilters = useTypedSelector(state => state.sidebar.filters);
   const customHomeSidebarFilters = useTypedSelector(state => state.sidebar.homeFilters);
-  const { getLabel, sources } = useClusterPresentation();
+  const { sources } = useClusterPresentation();
   const shouldShowHomeItem =
     isElectron() || Object.keys(clusters).length !== 1 || hasConfiguredClusterSources(sources);
   const selectedClusters = useSelectedClusters();
-  const allClustersConf = useClustersConf();
   const { t } = useTranslation();
-  const theme = useTheme();
 
   const { data: availableGatewayL4RouteKinds } = useGatewayL4RouteAvailability();
   const gatewayKinds = useMemo(
@@ -162,28 +157,6 @@ export const useSidebarItems = (sidebarName: string = DefaultSidebars.IN_CLUSTER
   }, [sidebarName, crds]);
 
   const sidebars = useMemo(() => {
-    // Create cluster badges for sidebar
-    const clusterBadgesSubtitle =
-      selectedClusters.length > 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '4px' }}>
-          {selectedClusters.map(clusterName => {
-            const appearance = getClusterAppearanceFromMeta(clusterName);
-            return (
-              <ClusterBadge
-                key={clusterName}
-                name={getLabel(clusterName).name}
-                secondary={getLabel(clusterName).secondary}
-                accentColor={
-                  appearance.accentColor ||
-                  theme.palette.getContrastText(theme.palette.text.primary)
-                }
-                icon={appearance.icon}
-              />
-            );
-          })}
-        </div>
-      ) : undefined;
-
     const homeItems: SidebarItemProps[] = [
       {
         name: 'home',
@@ -238,7 +211,6 @@ export const useSidebarItems = (sidebarName: string = DefaultSidebars.IN_CLUSTER
       {
         name: 'cluster',
         label: selectedClusters.length ? t('Clusters') : t('glossary|Cluster'),
-        subtitle: clusterBadgesSubtitle,
         icon: 'mdi:hexagon-multiple-outline',
         subList: [
           {
@@ -696,9 +668,6 @@ export const useSidebarItems = (sidebarName: string = DefaultSidebars.IN_CLUSTER
     Object.keys(clusters).join(','),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     selectedClusters.join(','),
-    allClustersConf,
-    sources,
-    getLabel,
     crdsSidebarEntries,
     gatewayKinds,
     clusterTrustBundlesEnabled,

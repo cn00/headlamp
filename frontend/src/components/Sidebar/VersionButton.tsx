@@ -19,6 +19,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
+import IconButton from '@mui/material/IconButton';
 import { styled, useTheme } from '@mui/system';
 import { useQuery } from '@tanstack/react-query';
 import { useSnackbar } from 'notistack';
@@ -27,7 +28,6 @@ import { useTranslation } from 'react-i18next';
 import semver from 'semver';
 import { getVersion, useCluster } from '../../lib/k8s';
 import { StringDict } from '../../lib/k8s/cluster';
-import { useTypedSelector } from '../../redux/hooks';
 import { Dialog } from '../common/Dialog';
 import { NameValueTable } from '../common/SimpleTable';
 
@@ -41,7 +41,6 @@ const VersionIcon = styled(Icon)({
 });
 
 export default function VersionButton() {
-  const isSidebarOpen = useTypedSelector(state => state.sidebar.isSidebarOpen);
   const { enqueueSnackbar } = useSnackbar();
   const cluster = useCluster();
   const theme = useTheme();
@@ -133,18 +132,14 @@ export default function VersionButton() {
         },
       }}
     >
-      <Button
+      <IconButton
+        aria-label={t('Kubernetes Version')}
         onClick={() => setOpen(true)}
         size="small"
-        sx={theme => ({ textTransform: 'none', color: theme.palette.sidebar.color })}
+        sx={{ color: theme.palette.sidebar.color }}
       >
-        <Box display={isSidebarOpen ? 'flex' : 'block'} alignItems="center">
-          <Box>
-            <VersionIcon color={theme.palette.sidebar.color} icon="mdi:kubernetes" />
-          </Box>
-          <Box>{clusterVersion.gitVersion}</Box>
-        </Box>
-      </Button>
+        <VersionIcon color={theme.palette.sidebar.color} icon="mdi:kubernetes" />
+      </IconButton>
       <Dialog open={open} onClose={handleClose} title={t('Kubernetes Version')}>
         <DialogContent>
           <NameValueTable rows={getVersionRows()} />

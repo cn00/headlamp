@@ -508,20 +508,20 @@ describe('useSidebarItems', () => {
     expect(item?.subtitle).toBeDefined();
   });
 
-  it('should render cluster badges as subtitles for selected clusters', () => {
+  it.each([
+    { selectedClusters: ['cluster-a'] },
+    { selectedClusters: ['cluster-a', 'cluster-b'] },
+  ])('does not show details for $selectedClusters below the cluster menu', ({ selectedClusters }) => {
+    vi.mocked(useSelectedClusters).mockReturnValue(selectedClusters);
     const store = mockStore({}, []);
 
     const { result } = renderHook(() => useSidebarItems(), {
       wrapper: wrapper(store),
     });
 
-    const clusterItem = result.current?.find(it => it.name === 'cluster' || it.name === 'home');
+    const clusterItem = result.current.find(it => it.name === 'cluster');
     expect(clusterItem).toBeDefined();
-
-    // If subtitle exists and is a ReactNode (not a string), that means ClusterBadge components were rendered
-    if (clusterItem?.subtitle && typeof clusterItem.subtitle !== 'string') {
-      expect(React.isValidElement(clusterItem.subtitle)).toBe(true);
-    }
+    expect(clusterItem?.subtitle).toBeUndefined();
   });
 
   it('should apply customHomeSidebarFilters to the HOME sidebar', () => {
