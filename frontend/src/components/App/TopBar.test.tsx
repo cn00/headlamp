@@ -28,7 +28,7 @@ import { useSelectedClusters } from '../../lib/k8s';
 import { canLogoutFromProvider } from '../../lib/k8s/clusterAuthType';
 import { redirectToOIDCLogout } from '../../lib/oidcLogout';
 import { setWhetherSidebarOpen, type SidebarState } from '../Sidebar/sidebarSlice';
-import TopBar, { AppBarActionsMenu } from './TopBar';
+import TopBar, { AppBarActionsMenu, PureTopBar } from './TopBar';
 
 // ── Mocks needed to prevent circular-dependency crashes when TopBar.tsx is ──
 // imported (it transitively loads k8s resource classes through lib/k8s and
@@ -71,8 +71,14 @@ vi.mock('../../redux/hooks', () => ({
 }));
 vi.mock('../../redux/uiSlice', () => ({ uiSlice: { actions: { setVersionDialogOpen: vi.fn() } } }));
 vi.mock('../cluster/Chooser', () => ({
-  ClusterTitle: () => null,
+  ClusterTitle: ({ cluster }: { cluster?: string }) => (cluster ? <span>Cluster chooser</span> : null),
   useClusterTitleVisible: vi.fn(() => false),
+}));
+vi.mock('../common/NamespacesAutocomplete', () => ({
+  NamespacesAutocomplete: () => <span>Namespace chooser</span>,
+}));
+vi.mock('./AllowedNamespacesSelectorGate', () => ({
+  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 vi.mock('../globalSearch/GlobalSearch', () => ({ GlobalSearch: () => null }));
 vi.mock('../Sidebar/HeadlampButton', () => ({
@@ -154,6 +160,41 @@ describe('TopBar sidebar toggle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
 
     expect(mockDispatch).toHaveBeenCalledWith(setWhetherSidebarOpen(expectedOpen));
+  });
+
+  describe('TopBar namespace selector', () => {
+    it('places the namespace selector before the cluster chooser', () => {
+      render(
+        <ThemeProvider theme={theme}>
+          <PureTopBar
+            appBarActions={[]}
+            logout={vi.fn()}
+            onToggleOpen={vi.fn()}
+            cluster="cluster-a"
+          />
+        </ThemeProvider>
+      );
+
+      const namespace = screen.getByText('Namespace chooser');
+      const cluster = screen.getByText('Cluster chooser');
+      expect(namespace.compareDocumentPosition(cluster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('keeps namespace selection available in the mobile menu', () => {
+      vi.mocked(useMediaQuery).mockReturnValue(true);
+      render(
+        <ThemeProvider theme={theme}>
+          <PureTopBar
+            appBarActions={[]}
+            logout={vi.fn()}
+            onToggleOpen={vi.fn()}
+            cluster="cluster-a"
+          />
+        </ThemeProvider>
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'show more' }));
+      expect(screen.getByText('Namespace chooser')).toBeVisible();
+    });
   });
 
   it('does not render a sidebar toggle on large screens', () => {

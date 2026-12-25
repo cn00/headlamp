@@ -75,9 +75,6 @@ const ClusterChooser = React.forwardRef(function ClusterChooser(
     >
       <ClusterBadge
         name={displayName}
-        secondary={
-          multipleSelected ? undefined : getLabel(selected[0] ?? cluster ?? t('Cluster')).secondary
-        }
         icon={multipleSelected ? undefined : icon}
         accentColor={accentColor}
       />

@@ -30,6 +30,12 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+vi.mock('../../helpers/useClusterPresentation', () => ({
+  useClusterPresentation: () => ({
+    getLabel: (name: string) => ({ name, secondary: 'kubeconfig path', text: name }),
+  }),
+}));
+
 const theme = createMuiTheme({ name: 'test' });
 
 function renderClusterChooser(props: Partial<React.ComponentProps<typeof ClusterChooser>> = {}) {
@@ -50,5 +56,11 @@ describe('ClusterChooser', () => {
 
     expect(screen.getByText('cluster-b')).toBeInTheDocument();
     expect(screen.queryByText('cluster-a')).not.toBeInTheDocument();
+  });
+
+  it('does not display the kubeconfig source below the cluster name', () => {
+    renderClusterChooser();
+    expect(screen.getByText('cluster-a')).toBeInTheDocument();
+    expect(screen.queryByText('kubeconfig path')).not.toBeInTheDocument();
   });
 });

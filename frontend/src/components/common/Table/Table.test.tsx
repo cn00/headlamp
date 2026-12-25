@@ -238,6 +238,15 @@ beforeEach(() => {
 
 describe('Table toolbar and selection props', () => {
   it.each([
+    { data: [] },
+    { data: [], loading: true },
+    { data: [], errorMessage: 'Failed' },
+  ])('keeps custom toolbar content available without rows: %j', props => {
+    renderTable({ ...props, renderTopToolbarCustomActions: () => <span>Title</span> });
+    expect(screen.getByTestId('top-toolbar')).toBeInTheDocument();
+  });
+
+  it.each([
     ['by default', {}],
     ['when enabled', { enableTopToolbar: true }],
   ])('shows the top toolbar %s', (_description: string, props: object) => {

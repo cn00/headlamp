@@ -24,6 +24,8 @@ import { useTypedSelector } from '../../redux/hooks';
 import { NamespacesAutocomplete } from './NamespacesAutocomplete';
 import SectionHeader, { SectionHeaderProps } from './SectionHeader';
 
+export const GlobalNamespaceFilterContext = React.createContext(false);
+
 /**
  * Get the filter value by name from the URL
  *
@@ -62,6 +64,7 @@ export default function SectionFilterHeader(props: SectionFilterHeaderProps) {
   const filter = useTypedSelector(state => state.filter);
   const dispatch = useDispatch();
   const location = useLocation();
+  const hasGlobalNamespaceFilter = React.useContext(GlobalNamespaceFilterContext);
 
   React.useEffect(
     () => {
@@ -91,7 +94,7 @@ export default function SectionFilterHeader(props: SectionFilterHeaderProps) {
     actions = actions.concat(propsActions);
   }
 
-  if (!noNamespaceFilter) {
+  if (!noNamespaceFilter && !hasGlobalNamespaceFilter) {
     actions.push(<NamespacesAutocomplete key="namespaces-autocomplete" />);
   }
 

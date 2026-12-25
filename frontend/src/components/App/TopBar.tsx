@@ -51,10 +51,12 @@ import { uiSlice } from '../../redux/uiSlice';
 import { navigateToClusterSettings, SettingsButton } from '../App/Settings';
 import { ClusterTitle, useClusterTitleVisible } from '../cluster/Chooser';
 import ErrorBoundary from '../common/ErrorBoundary';
+import { NamespacesAutocomplete } from '../common/NamespacesAutocomplete';
 import { GlobalSearch } from '../globalSearch/GlobalSearch';
 import HeadlampButton from '../Sidebar/HeadlampButton';
 import { setWhetherSidebarOpen } from '../Sidebar/sidebarSlice';
 import { AppLogo } from './AppLogo';
+import AllowedNamespacesSelectorGate from './AllowedNamespacesSelectorGate';
 import { handleLogoutPathUpdate } from './TopBar.utils';
 
 export interface TopBarProps {}
@@ -433,16 +435,26 @@ export const PureTopBar = memo(
     );
 
     const mobileMenuId = 'primary-menu-mobile';
+    const namespaceFilter = cluster ? (
+      <AllowedNamespacesSelectorGate>
+        <NamespacesAutocomplete />
+      </AllowedNamespacesSelectorGate>
+    ) : null;
     const allAppBarActionsMobile: AppBarAction[] = [
       {
         id: DefaultAppBarAction.CLUSTER,
-        action: isClusterTitleVisible ? (
-          <ClusterTitle
-            cluster={cluster}
-            clusters={clusters}
-            selectedClusters={selectedClusters}
-            onClick={() => handleMenuClose()}
-          />
+        action: cluster ? (
+          <Box display="flex" flexDirection="column" gap={1}>
+            {namespaceFilter}
+            {isClusterTitleVisible && (
+              <ClusterTitle
+                cluster={cluster}
+                clusters={clusters}
+                selectedClusters={selectedClusters}
+                onClick={() => handleMenuClose()}
+              />
+            )}
+          </Box>
         ) : null,
       },
       ...appBarActions,
@@ -508,7 +520,8 @@ export const PureTopBar = memo(
       {
         id: DefaultAppBarAction.CLUSTER,
         action: (
-          <Box>
+          <Box display="flex" alignItems="center" gap={1}>
+            {namespaceFilter}
             <ClusterTitle
               cluster={cluster}
               clusters={clusters}

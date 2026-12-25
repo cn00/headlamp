@@ -27,6 +27,7 @@ import {
   ReactNode,
   StrictMode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -39,6 +40,7 @@ import K8sNode from '../../lib/k8s/node';
 import { useTypedSelector } from '../../redux/hooks';
 import { selectEffectiveSettings } from '../../settings/useAdminSettings';
 import { NamespacesAutocomplete } from '../common/NamespacesAutocomplete';
+import { GlobalNamespaceFilterContext } from '../common/SectionFilterHeader';
 import { MAP_PERFORMANCE_FEATURES_ENABLED } from './config';
 import { filterGraph, filterGraphIncremental, GraphFilter } from './graph/graphFiltering';
 import { getGraphForNamespaceSelection } from './graph/graphForNamespaceSelection';
@@ -132,6 +134,7 @@ function GraphViewContent({
   defaultFilters = defaultFiltersValue,
 }: GraphViewInternalProps) {
   const { t } = useTranslation();
+  const hasGlobalNamespaceFilter = useContext(GlobalNamespaceFilterContext);
 
   // List of selected namespaces
   const namespaces = useTypedSelector(state => state.filter).namespaces;
@@ -498,7 +501,7 @@ function GraphViewContent({
                 mb={1}
                 flexWrap="wrap"
               >
-                <NamespacesAutocomplete />
+                {!hasGlobalNamespaceFilter && <NamespacesAutocomplete />}
 
                 <GraphSourcesView
                   sources={sources}

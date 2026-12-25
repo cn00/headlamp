@@ -24,7 +24,7 @@ import { createMuiTheme } from '../../lib/themes';
 import reducers from '../../redux/reducers/reducers';
 import { TestContext } from '../../test';
 import defaultAppThemes from '../App/defaultAppThemes';
-import SectionFilterHeader from './SectionFilterHeader';
+import SectionFilterHeader, { GlobalNamespaceFilterContext } from './SectionFilterHeader';
 
 const theme = createMuiTheme(defaultAppThemes[0]);
 
@@ -44,6 +44,17 @@ describe('SectionFilterHeader', () => {
 
   afterEach(() => {
     localStorage.removeItem('cluster_settings.test');
+  });
+
+  it('does not duplicate the namespace selector when it is in the app bar', () => {
+    render(
+      <TestContext>
+        <GlobalNamespaceFilterContext.Provider value>
+          <SectionFilterHeader title="Pods" />
+        </GlobalNamespaceFilterContext.Provider>
+      </TestContext>
+    );
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
   it('keeps the namespace popup open when other actions appear or disappear', async () => {

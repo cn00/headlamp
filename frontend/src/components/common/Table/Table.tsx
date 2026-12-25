@@ -1101,6 +1101,11 @@ export default function Table<RowItem extends Record<string, any>>({
   }, [statusMsg]);
 
   let content;
+  const toolbar =
+    (tableProps.enableTopToolbar ?? true) &&
+    (tableProps.renderTopToolbarCustomActions || (!errorMessage && !loading && !isEmpty)) ? (
+      <MRT_TopToolbar table={table} />
+    ) : null;
   if (!!errorMessage) {
     content = <Empty color="error">{errorMessage}</Empty>;
   } else if (loading) {
@@ -1116,7 +1121,6 @@ export default function Table<RowItem extends Record<string, any>>({
 
     content = (
       <>
-        {(tableProps.enableTopToolbar ?? true) && <MRT_TopToolbar table={table} />}
         <MuiTable
           tabIndex={needsHorizontalScroll ? 0 : undefined}
           sx={{
@@ -1211,6 +1215,7 @@ export default function Table<RowItem extends Record<string, any>>({
       <Box role="status" aria-live="polite" aria-atomic="true" sx={visuallyHidden}>
         {announcedStatus}
       </Box>
+      {toolbar}
       {content}
     </Box>
   );

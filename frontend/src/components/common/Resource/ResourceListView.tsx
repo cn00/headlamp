@@ -14,8 +14,12 @@
  * limitations under the License.
  */
 
+import Box from '@mui/material/Box';
+import { visuallyHidden } from '@mui/utils';
 import React, { PropsWithChildren, ReactElement, ReactNode } from 'react';
+import { useRouteMatch } from 'react-router-dom';
 import { KubeObject, KubeObjectClass } from '../../../lib/k8s/KubeObject';
+import { useSidebarInfo } from '../../Sidebar/useSidebarInfo';
 import { BackLinkProps } from '../BackLink';
 import { CreateResourceButton, CreateResourceButtonProps } from '../CreateResourceButton';
 import SectionBox from '../SectionBox';
@@ -60,6 +64,10 @@ export default function ResourceListView(
   props: ResourceListViewProps<any> | ResourceListViewWithResourceClassProps<any>
 ) {
   const { title, children, backLink, headerProps, ...tableProps } = props;
+  const { isOpen } = useSidebarInfo();
+  const match = useRouteMatch<Record<string, string>>();
+  const isListRoute =
+    !!match && Object.keys(match.params).every(param => param === 'cluster');
   const withNamespaceFilter = 'resourceClass' in props && props.resourceClass?.isNamespaced;
   const resourceClass = (props as ResourceListViewWithResourceClassProps<any>)
     .resourceClass as KubeObjectClass;
@@ -118,24 +126,35 @@ export default function ResourceListView(
     );
   }
 
+  const header =
+    typeof title === 'string' ? (
+      <SectionFilterHeader
+        title={
+          isListRoute && !isOpen ? (
+            <Box component="span" sx={visuallyHidden}>
+              {title}
+            </Box>
+          ) : (
+            title
+          )
+        }
+        titleSideActions={headerProps?.titleSideActions || createActions}
+        {...headerProps}
+        noPadding={isListRoute || headerProps?.noPadding}
+        noNamespaceFilter={noNamespaceFilter}
+      />
+    ) : (
+      title
+    );
+
   return (
     <SectionBox
       backLink={backLink}
-      title={
-        typeof title === 'string' ? (
-          <SectionFilterHeader
-            title={title}
-            titleSideActions={headerProps?.titleSideActions || createActions}
-            {...headerProps}
-            noNamespaceFilter={noNamespaceFilter}
-          />
-        ) : (
-          title
-        )
-      }
+      title={isListRoute ? undefined : header}
     >
       <ResourceTable
         {...tableProps}
+        toolbarContent={isListRoute ? header : undefined}
         emptyActions={emptyActions}
         noNamespaceFilter={noNamespaceFilter}
         enableRowActions={tableProps.enableRowActions ?? true}

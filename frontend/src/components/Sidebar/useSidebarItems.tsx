@@ -261,6 +261,10 @@ export const useSidebarItems = (sidebarName: string = DefaultSidebars.IN_CLUSTER
         icon: 'mdi:circle-slice-2',
         subList: [
           {
+            name: 'workloadDashboard',
+            label: t('translation|Overview'),
+          },
+          {
             name: 'Pods',
             label: t('glossary|Pods'),
           },

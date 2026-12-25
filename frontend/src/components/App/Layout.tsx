@@ -46,6 +46,7 @@ import { ErrorPage, Loader } from '../common';
 import ActionsNotifier from '../common/ActionsNotifier';
 import AlertNotification from '../common/AlertNotification';
 import DetailsDrawer from '../common/Resource/DetailsDrawer';
+import { GlobalNamespaceFilterContext } from '../common/SectionFilterHeader';
 import Sidebar, { NavigationTabs } from '../Sidebar';
 import AllowedNamespacesSelectorGate, {
   AllowedNamespacesSelectorProvider,
@@ -107,6 +108,7 @@ export default function Layout({}: LayoutProps) {
   const dispatch = useDispatch();
   const clusters = useTypedSelector(state => state.config.clusters);
   const isFullWidth = useTypedSelector(state => state.ui.isFullWidth);
+  const hideAppBar = useTypedSelector(state => state.ui.hideAppBar);
   const { t } = useTranslation();
   const allClusters = useClustersConf();
   const location = useLocation();
@@ -254,7 +256,7 @@ export default function Layout({}: LayoutProps) {
     }
   }
 
-  return (
+  const content = (
     <AllowedNamespacesSelectorProvider clusters={clustersToResolve}>
       <Link
         href="#main"
@@ -348,5 +350,11 @@ export default function Layout({}: LayoutProps) {
         ))}
       </Box>
     </AllowedNamespacesSelectorProvider>
+  );
+
+  return (
+    <GlobalNamespaceFilterContext.Provider value={!hideAppBar && !!cluster}>
+      {content}
+    </GlobalNamespaceFilterContext.Provider>
   );
 }

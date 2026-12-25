@@ -206,6 +206,8 @@ export interface ResourceTableProps<RowItem> {
    * explicitly suppress the default that `ResourceListView` provides.
    */
   emptyActions?: ReactNode;
+  /** Content displayed beside the table toolbar controls. */
+  toolbarContent?: ReactNode;
 }
 
 export interface ResourceTableFromResourceClassProps<KubeClass extends KubeObjectClass>
@@ -392,6 +394,7 @@ function ResourceTableContent<RowItem extends KubeObject>(props: ResourceTablePr
     errors,
     watchErrors,
     emptyActions,
+    toolbarContent,
   } = props;
   const { t } = useTranslation(['glossary', 'translation']);
   const theme = useTheme();
@@ -794,6 +797,7 @@ function ResourceTableContent<RowItem extends KubeObject>(props: ResourceTablePr
       <ClusterGroupErrorMessage errors={errors} watchErrors={watchErrors} />
       <Table<RowItem>
         enableFullScreenToggle={false}
+        renderTopToolbarCustomActions={toolbarContent ? () => toolbarContent : undefined}
         enableFacetedValues={enableFacetedValues}
         enableRowSelection={wrappedEnableRowSelection}
         renderRowSelectionToolbar={renderRowSelectionToolbar}

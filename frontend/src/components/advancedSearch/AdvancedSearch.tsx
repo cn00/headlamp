@@ -16,7 +16,7 @@
 
 import { Box } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSelectedClusters } from '../../lib/k8s';
 import { apiDiscovery } from '../../lib/k8s/api/v2/apiDiscovery';
@@ -24,6 +24,7 @@ import { apiResourceId } from '../../lib/k8s/api/v2/ApiResource';
 import { SectionHeader } from '../common';
 import Loader from '../common/Loader';
 import { NamespacesAutocomplete } from '../common/NamespacesAutocomplete';
+import { GlobalNamespaceFilterContext } from '../common/SectionFilterHeader';
 import { useLocalStorageState } from '../globalSearch/useLocalStorageState';
 import { ApiResourcesView } from './ApiResourcePicker';
 import { EmptyResults } from './EmptyResults';
@@ -43,6 +44,7 @@ export const ADVANCED_SEARCH_QUERY_KEY = 'advanced-search-query';
  */
 export function AdvancedSearch() {
   const { t } = useTranslation();
+  const hasGlobalNamespaceFilter = useContext(GlobalNamespaceFilterContext);
   const selectedClusters = useSelectedClusters();
   const [maxItemsPerResource, setMaxItemsPerResource] = useState(10_000);
   const [refetchIntervalMs, setRefetchIntervalMs] = useState(60_000);
@@ -167,9 +169,11 @@ export function AdvancedSearch() {
           refetchIntervalMs={refetchIntervalMs}
           setRefetchIntervalMs={setRefetchIntervalMs}
         />
-        <Box sx={{ marginLeft: 'auto' }}>
-          <NamespacesAutocomplete />
-        </Box>
+        {!hasGlobalNamespaceFilter && (
+          <Box sx={{ marginLeft: 'auto' }}>
+            <NamespacesAutocomplete />
+          </Box>
+        )}
       </Box>
       {resources && (
         <ResourceSearch

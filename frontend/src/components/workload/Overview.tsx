@@ -28,6 +28,7 @@ import ReplicaSet from '../../lib/k8s/replicaSet';
 import StatefulSet from '../../lib/k8s/statefulSet';
 import type { Workload, WorkloadClass } from '../../lib/k8s/Workload';
 import { getReadyReplicas, getTotalReplicas } from '../../lib/util';
+import { ClusterGroupErrorMessage } from '../cluster/ClusterGroupErrorMessage';
 import Link from '../common/Link';
 import { PageGrid } from '../common/Resource';
 import { hasCompleteListSnapshot } from '../common/Resource/hasListSnapshot';
@@ -39,7 +40,7 @@ interface WorkloadDict {
   [key: string]: Workload[];
 }
 
-export default function Overview() {
+export default function Overview({ dashboard = false }: { dashboard?: boolean }) {
   const podsList = Pod.useList();
   const [pods] = podsList;
   const deploymentsList = Deployment.useList();
@@ -197,62 +198,66 @@ export default function Overview() {
 
   return (
     <PageGrid>
-      <SectionBox py={2} mt={1}>
-        <Grid container justifyContent="flex-start" alignItems="flex-start" spacing={2}>
-          {workloads.map(workload => (
-            <Grid item lg={3} md={4} xs={6} key={workload.className} style={{ minWidth: 0 }}>
-              <WorkloadCircleChart
-                workloadData={workloadsData[workload.className] || null}
-                title={<ChartLink workload={workload} />}
-                loaderTitle={workloadLabel[workload.className]}
-                partialLabel={t('translation|Failed')}
-                totalLabel={
-                  workload === Pod || perItemHealth[workload.className]
-                    ? t('translation|Healthy')
-                    : t('translation|Running')
-                }
-                categorize={
-                  workload === Pod
-                    ? item => (item as Pod).getHealth()
-                    : perItemHealth[workload.className]
-                }
-              />
-            </Grid>
-          ))}
-        </Grid>
-      </SectionBox>
-      <ResourceListView
-        title={t('Workloads')}
-        errorMessage={blockingError && jointItems?.length === 0 ? blockingError.message : undefined}
-        errors={errors}
-        watchErrors={watchErrors}
-        reflectInURL
-        columns={[
-          'kind',
-          {
-            id: 'name',
-            label: t('translation|Name'),
-            gridTemplate: 'auto',
-            getValue: item => item.metadata.name,
-            render: item => <Link kubeObject={item} />,
-          },
-          'namespace',
-          'cluster',
-          {
-            id: 'pods',
-            label: t('Pods'),
-            gridTemplate: 'min-content',
-            getValue: item => item && getPods(item),
-            sort: sortByReplicas,
-          },
-          'age',
-        ]}
-        data={jointItems}
-        headerProps={{
-          noNamespaceFilter: false,
-        }}
-        id="headlamp-workloads"
-      />
+      {dashboard ? (
+        <SectionBox py={2} mt={1}>
+          <ClusterGroupErrorMessage errors={errors} watchErrors={watchErrors} />
+          <Grid container justifyContent="flex-start" alignItems="flex-start" spacing={2}>
+            {workloads.map(workload => (
+              <Grid item lg={3} md={4} xs={6} key={workload.className} style={{ minWidth: 0 }}>
+                <WorkloadCircleChart
+                  workloadData={workloadsData[workload.className] || null}
+                  title={<ChartLink workload={workload} />}
+                  loaderTitle={workloadLabel[workload.className]}
+                  partialLabel={t('translation|Failed')}
+                  totalLabel={
+                    workload === Pod || perItemHealth[workload.className]
+                      ? t('translation|Healthy')
+                      : t('translation|Running')
+                  }
+                  categorize={
+                    workload === Pod
+                      ? item => (item as Pod).getHealth()
+                      : perItemHealth[workload.className]
+                  }
+                />
+              </Grid>
+            ))}
+          </Grid>
+        </SectionBox>
+      ) : (
+        <ResourceListView
+          title={t('Workloads')}
+          errorMessage={blockingError && jointItems?.length === 0 ? blockingError.message : undefined}
+          errors={errors}
+          watchErrors={watchErrors}
+          reflectInURL
+          columns={[
+            'kind',
+            {
+              id: 'name',
+              label: t('translation|Name'),
+              gridTemplate: 'auto',
+              getValue: item => item.metadata.name,
+              render: item => <Link kubeObject={item} />,
+            },
+            'namespace',
+            'cluster',
+            {
+              id: 'pods',
+              label: t('Pods'),
+              gridTemplate: 'min-content',
+              getValue: item => item && getPods(item),
+              sort: sortByReplicas,
+            },
+            'age',
+          ]}
+          data={jointItems}
+          headerProps={{
+            noNamespaceFilter: false,
+          }}
+          id="headlamp-workloads"
+        />
+      )}
     </PageGrid>
   );
 }

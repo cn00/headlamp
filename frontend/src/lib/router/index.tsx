@@ -324,6 +324,13 @@ const defaultRoutes: { [routeName: string]: Route } = {
     sidebar: 'workloads',
     component: () => <WorkloadOverview />,
   },
+  workloadDashboard: {
+    path: '/workloads/dashboard',
+    exact: true,
+    name: 'Workload Dashboard',
+    sidebar: 'workloadDashboard',
+    component: () => <WorkloadOverview dashboard />,
+  },
   DaemonSet: {
     path: '/daemonsets/:namespace/:name',
     exact: true,

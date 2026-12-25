@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 
-import { render, screen } from '@testing-library/react';
+import { configureStore } from '@reduxjs/toolkit';
+import { act, render, screen } from '@testing-library/react';
+import { isValidElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../lib/k8s/api/v2/ApiError';
 import CRD from '../../../lib/k8s/crd';
@@ -32,6 +34,7 @@ import ReplicaSet from '../../../lib/k8s/replicaSet';
 import ResourceQuota from '../../../lib/k8s/resourceQuota';
 import Secret from '../../../lib/k8s/secret';
 import StatefulSet from '../../../lib/k8s/statefulSet';
+import reducers from '../../../redux/reducers/reducers';
 import { TestContext } from '../../../test';
 import { ClusterGroupErrorMessage } from '../../cluster/ClusterGroupErrorMessage';
 import CustomResourceDefinitionList from '../../crd/List';
@@ -43,6 +46,7 @@ import ResourceQuotaList from '../../resourceQuota/List';
 import SecretList from '../../secret/List';
 import { BASE_SECRET } from '../../secret/storyHelper';
 import WorkloadOverview from '../../workload/Overview';
+import { setWhetherSidebarOpen } from '../../Sidebar/sidebarSlice';
 import { CreateResourceButton } from '../CreateResourceButton';
 import ResourceListView from './ResourceListView';
 
@@ -60,7 +64,9 @@ vi.mock('../CreateResourceButton', () => ({
   },
 }));
 
-vi.mock('../../workload/Charts', () => ({ WorkloadCircleChart: () => null }));
+vi.mock('../../workload/Charts', () => ({
+  WorkloadCircleChart: () => <div data-testid="workload-chart" />,
+}));
 
 vi.mock('../SectionBox', () => {
   const SectionBox = (props: any) => (
@@ -87,6 +93,7 @@ vi.mock('./ResourceTable', () => ({
     lastResourceTablePropsHolder.current = props;
     return (
       <div data-testid="mock-resource-table">
+        {props.toolbarContent}
         <ClusterGroupErrorMessage errors={props.errors} watchErrors={props.watchErrors} />
         {props.errorMessage ? (
           <span>{props.errorMessage}</span>
@@ -119,17 +126,23 @@ const podClass = {
 
 function renderList(clusters?: string[]) {
   render(
-    <ResourceListView
-      title="Device Classes"
-      resourceClass={resourceClass}
-      clusters={clusters}
-      columns={[]}
-    />
+    <TestContext>
+      <ResourceListView
+        title="Device Classes"
+        resourceClass={resourceClass}
+        clusters={clusters}
+        columns={[]}
+      />
+    </TestContext>
   );
 }
 
 function renderView(props: any) {
-  return render(<ResourceListView {...props} />);
+  return render(
+    <TestContext>
+      <ResourceListView {...props} />
+    </TestContext>
+  );
 }
 
 describe('ResourceListView', () => {
@@ -152,6 +165,26 @@ describe('ResourceListView', () => {
     renderList([]);
 
     expect(createButtonProps).not.toHaveBeenCalled();
+  });
+
+  it('keeps the list title accessible but visually hidden when the sidebar is collapsed', () => {
+    const store = configureStore({
+      reducer: reducers,
+      middleware: getDefaultMiddleware => getDefaultMiddleware({ serializableCheck: false }),
+    });
+    store.dispatch(setWhetherSidebarOpen(false));
+    render(
+      <TestContext store={store} routerMap={{ cluster: 'test' }} urlPrefix="/c">
+        <ResourceListView title="Pods" data={[]} columns={[]} />
+      </TestContext>
+    );
+    expect(isValidElement(lastSectionFilterHeaderPropsHolder.current.title)).toBe(true);
+
+    act(() => {
+      store.dispatch(setWhetherSidebarOpen(true));
+    });
+    expect(lastSectionFilterHeaderPropsHolder.current.title).toBe('Pods');
+    localStorage.removeItem('sidebar');
   });
 });
 
@@ -255,6 +288,38 @@ describe('ResourceListView emptyActions defaulting', () => {
         "You don't have permissions to view this resource"
       );
       expect(lastResourceTablePropsHolder.current.errorMessage).toBeUndefined();
+    });
+
+    it('shows workload charts only on the dashboard', () => {
+      for (const resourceClass of [
+        Pod,
+        Deployment,
+        StatefulSet,
+        DaemonSet,
+        ReplicaSet,
+        Job,
+        CronJob,
+        JobSet,
+        LeaderWorkerSet,
+      ]) {
+        vi.spyOn(resourceClass, 'useList').mockReturnValue(listResponse({ items: [] }));
+      }
+
+      const { rerender } = render(
+        <TestContext>
+          <WorkloadOverview />
+        </TestContext>
+      );
+      expect(screen.getByTestId('mock-resource-table')).toBeInTheDocument();
+      expect(screen.queryByTestId('workload-chart')).not.toBeInTheDocument();
+
+      rerender(
+        <TestContext>
+          <WorkloadOverview dashboard />
+        </TestContext>
+      );
+      expect(screen.queryByTestId('mock-resource-table')).not.toBeInTheDocument();
+      expect(screen.getAllByTestId('workload-chart')).toHaveLength(9);
     });
 
     it.each(snapshotPages)(

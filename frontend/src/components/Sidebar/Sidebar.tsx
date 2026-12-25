@@ -21,7 +21,6 @@ import Drawer from '@mui/material/Drawer';
 import Grid from '@mui/material/Grid';
 import List from '@mui/material/List';
 import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
 import _ from 'lodash';
 import React, { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -36,40 +35,13 @@ import NavigationTabs from './NavigationTabs';
 import SidebarItem, { SidebarItemProps } from './SidebarItem';
 import { DefaultSidebars, setSidebarSelected, setWhetherSidebarOpen } from './sidebarSlice';
 import ThemeToggleButton from './ThemeToggleButton/ThemeToggleButton';
+import { drawerWidth, useSidebarInfo } from './useSidebarInfo';
 import { useSidebarItems } from './useSidebarItems';
 import VersionButton from './VersionButton';
 
-export const drawerWidth = 240;
-export const mobileDrawerWidth = 320;
-export const drawerWidthClosed = 64;
-
 // exported for backwards compatibility for plugins
 export { DefaultSidebars };
-
-export function useSidebarInfo() {
-  const isSidebarOpen = useTypedSelector(state => state.sidebar.isSidebarOpen);
-  const isSidebarOpenUserSelected = useTypedSelector(
-    state => state.sidebar.isSidebarOpenUserSelected
-  );
-  const isTemporary = useMediaQuery('(max-width:599px)');
-  const isNarrowOnly = useMediaQuery('(max-width:960px) and (min-width:600px)');
-  const temporarySideBarOpen =
-    isSidebarOpen === true && isTemporary && isSidebarOpenUserSelected === true;
-
-  // The large sidebar does not open in medium view (600-960px).
-  const isOpen =
-    (isSidebarOpen === true && !isNarrowOnly) || (isSidebarOpen === true && temporarySideBarOpen);
-
-  return {
-    isCollapsed: !temporarySideBarOpen && !isNarrowOnly,
-    isOpen,
-    isNarrow: !isSidebarOpen || isNarrowOnly,
-    canExpand: !isNarrowOnly,
-    isTemporary,
-    isUserOpened: isSidebarOpenUserSelected,
-    width: isOpen ? `${drawerWidth}px` : isTemporary ? '0px' : `${drawerWidthClosed}px`,
-  };
-}
+export { drawerWidth, drawerWidthClosed, mobileDrawerWidth, useSidebarInfo } from './useSidebarInfo';
 
 function AddClusterButton() {
   const history = useHistory();
