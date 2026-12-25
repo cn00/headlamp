@@ -122,6 +122,7 @@ export default function ResourceListView(
         }
         titleSideActions={headerProps?.titleSideActions || createActions}
         {...headerProps}
+        titleSideActionsOnRight={isListRoute}
         noPadding={isListRoute || headerProps?.noPadding}
         noNamespaceFilter={noNamespaceFilter}
       />
@@ -137,6 +138,7 @@ export default function ResourceListView(
       <ResourceTable
         {...tableProps}
         toolbarContent={isListRoute ? header : undefined}
+        stickyPageHeader={isListRoute}
         emptyActions={emptyActions}
         noNamespaceFilter={noNamespaceFilter}
         enableRowActions={tableProps.enableRowActions ?? true}

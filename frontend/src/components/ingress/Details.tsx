@@ -20,7 +20,6 @@ import Typography from '@mui/material/Typography';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import Ingress, { IngressBackend, IngressRule } from '../../lib/k8s/ingress';
-import { useSettings } from '../App/Settings/hook';
 import LabelListItem from '../common/LabelListItem';
 import Link from '../common/Link';
 import { DetailsGrid } from '../common/Resource';
@@ -186,7 +185,6 @@ export default function IngressDetails(props: {
   const params = useParams<{ namespace: string; name: string }>();
   const { name = params.name, namespace = params.namespace, cluster } = props;
   const { t } = useTranslation(['glossary', 'translation']);
-  const storeRowsPerPageOptions = useSettings('tableRowsPerPageOptions');
 
   function getPorts(item: Ingress) {
     const ports: string[] = [];
@@ -282,7 +280,6 @@ export default function IngressDetails(props: {
           section: item && (
             <SectionBox title={t('Rules')}>
               <SimpleTable
-                rowsPerPage={storeRowsPerPageOptions}
                 emptyMessage={t('translation|No rules data to be shown.')}
                 columns={[
                   {

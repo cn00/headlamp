@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type Pod from '../../lib/k8s/pod';
 import {
@@ -101,9 +101,8 @@ describe('PodListRenderer', () => {
     expect(listViewProps.current.hasCompleteSnapshot).toBe(false);
   });
 
-  it('shows loaded counts and disables load more while a page is loading', async () => {
-    let finishLoading!: () => void;
-    const onLoadMore = vi.fn(() => new Promise<void>(resolve => (finishLoading = resolve)));
+  it('passes continuation and count information to the scrolling table', () => {
+    const onLoadMore = vi.fn().mockResolvedValue(undefined);
 
     render(
       <PodListRenderer
@@ -117,22 +116,10 @@ describe('PodListRenderer', () => {
     );
 
     expect(screen.getByTestId('title-side-actions')).toBeEmptyDOMElement();
-    expect(screen.getByText('1 of ~5')).toBeVisible();
-    const headerActions = screen.getByTestId('header-actions');
-    expect(headerActions).toContainElement(screen.getByText('1 of ~5'));
-
-    const button = screen.getByRole('button', { name: 'Load more' });
-    expect(headerActions).toContainElement(button);
-    expect(mockTranslation).toHaveBeenCalledWith('glossary|Load more');
-
-    fireEvent.click(button);
-
-    expect(onLoadMore).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: 'Loading...' })).toBeDisabled();
-    expect(mockTranslation).toHaveBeenCalledWith('translation|Loading...');
-
-    finishLoading();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled());
+    expect(listViewProps.current.hasMore).toBe(true);
+    expect(listViewProps.current.remainingItemCount).toBe(4);
+    expect(listViewProps.current.onLoadMore).toBe(onLoadMore);
+    expect(screen.getByTestId('header-actions')).toBeEmptyDOMElement();
   });
 });
 

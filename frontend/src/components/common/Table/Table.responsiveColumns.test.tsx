@@ -181,6 +181,7 @@ describe('Table responsive column hiding', () => {
   // responsive pass. Turning it on has to cost another column rather than overflow.
   it('counts a default hidden column once the user turns it on', async () => {
     const user = userEvent.setup();
+    resizeTable(300);
     renderTable({ state: { columnVisibility: { labels: false } } } as any);
 
     await waitFor(() => expect(columnHeader(/name/i)).toBeInTheDocument());
@@ -279,7 +280,8 @@ describe('Table responsive column hiding', () => {
 
     act(() => resizeTable(1000));
     expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(screen.queryAllByRole('columnheader')).toHaveLength(0);
+    expect(screen.queryAllByRole('columnheader')).toHaveLength(1);
+    expect(screen.getByRole('columnheader')).toHaveTextContent('#');
   });
 
   // The actions column trails the data columns rather than competing with them for

@@ -62,6 +62,11 @@ describe('Settings theme', () => {
     vi.restoreAllMocks();
   });
 
+  it('does not offer a rows-per-page setting for scrolling tables', () => {
+    renderWithProviders(<Settings />);
+    expect(screen.queryByText('Number of rows for tables')).not.toBeInTheDocument();
+  });
+
   it('resolves the theme-picker grid breakpoint from the live theme, not a static import', async () => {
     // TestHelpers/theme.ts and lib/themes.ts's createMuiTheme both default `sm` to
     // 600px, so a regression here (reading a hardcoded theme instead of the one

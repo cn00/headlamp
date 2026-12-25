@@ -16,10 +16,9 @@
 
 import { Icon } from '@iconify/react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Fade from '@mui/material/Fade';
 import { TFunction } from 'i18next';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../lib/k8s/api/v2/ApiError';
 import { DEFAULT_LIST_LIMIT } from '../../lib/k8s/api/v2/useKubeObjectList';
@@ -398,26 +397,7 @@ export function PodListRenderer(props: PodListProps) {
     remainingItemCount,
     onLoadMore,
   } = props;
-  const [loadingMore, setLoadingMore] = useState(false);
-
-  async function handleLoadMore() {
-    if (!onLoadMore) return;
-    setLoadingMore(true);
-    try {
-      await onLoadMore();
-    } finally {
-      setLoadingMore(false);
-    }
-  }
   const { t } = useTranslation(['glossary', 'translation']);
-  const loadedCount = pods?.length ?? 0;
-  const loadMoreLabel =
-    remainingItemCount === undefined
-      ? t('{{ loaded }} loaded', { loaded: loadedCount.toLocaleString() })
-      : t('{{ loaded }} of ~{{ total }}', {
-          loaded: loadedCount.toLocaleString(),
-          total: (loadedCount + remainingItemCount).toLocaleString(),
-        });
 
   // The table keeps the values it read from a row until its data changes, so it gets a new
   // array along with the metrics. Otherwise usage and its alerts would stay as they were when
@@ -453,22 +433,11 @@ export function PodListRenderer(props: PodListProps) {
         titleSideActions: hideCreateButton
           ? []
           : [<CreateResourceButton resourceClass={Pod} key="create-pod-button" />],
-        actions: hasMore
-          ? [
-              <Box key="load-more" display="flex" alignItems="center" gap={1}>
-                <span style={{ fontSize: '0.85rem', whiteSpace: 'nowrap' }}>{loadMoreLabel}</span>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={loadingMore}
-                  onClick={handleLoadMore}
-                >
-                  {loadingMore ? t('translation|Loading...') : t('glossary|Load more')}
-                </Button>
-              </Box>,
-            ]
-          : [],
       }}
+      hasMore={hasMore}
+      hasCompleteSnapshot={hasCompleteSnapshot}
+      remainingItemCount={remainingItemCount}
+      onLoadMore={onLoadMore}
       hideColumns={hideColumns}
       errors={errors}
       watchErrors={watchErrors}
@@ -854,7 +823,6 @@ export function PodListRenderer(props: PodListProps) {
         'age',
       ]}
       data={tableData}
-      hasCompleteSnapshot={hasCompleteSnapshot}
       reflectInURL={reflectTableInURL}
       id="headlamp-pods"
       enableRowActions={enableRowActions}

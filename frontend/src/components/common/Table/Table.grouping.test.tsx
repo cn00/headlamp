@@ -45,6 +45,25 @@ vi.mock('../../App/Settings/hook', () => ({ useSettings: () => [10] }));
 vi.mock('../../resourceMap/useQueryParamsState', () => ({
   useQueryParamsState: (_key: string, initialValue: unknown) => [initialValue, vi.fn()],
 }));
+vi.mock('./useTableVirtualizer', async importOriginal => ({
+  ...(await importOriginal<typeof import('./useTableVirtualizer')>()),
+  useTableVirtualizer: (count: number) => ({
+    maxHeight: 400,
+    headerHeight: 0,
+    navigationHeight: 0,
+    virtualizer: {
+      getVirtualItems: () =>
+        Array.from({ length: count }, (_, index) => ({
+          index,
+          key: index,
+          start: index * 44,
+          end: (index + 1) * 44,
+        })),
+      getTotalSize: () => count * 44,
+      measureElement: vi.fn(),
+    },
+  }),
+}));
 
 const theme = createMuiTheme({ base: 'light', name: 'light' });
 
@@ -88,7 +107,12 @@ function bodyRowTexts() {
   return screen
     .getAllByRole('row')
     .filter(row => row.closest('tbody'))
-    .map(row => row.textContent);
+    .map(row => {
+      const numberCell = row.querySelector('td[data-index]');
+      return row.querySelector('button[aria-expanded]')
+        ? row.textContent
+        : row.textContent?.slice(numberCell?.textContent?.length ?? 0);
+    });
 }
 
 describe('Table grouping', () => {
@@ -129,8 +153,8 @@ describe('Table grouping', () => {
     renderTable();
 
     const headers = screen.getAllByRole('columnheader');
-    expect(headers).toHaveLength(1);
-    expect(headers[0]).toHaveTextContent('Name');
+    expect(headers).toHaveLength(2);
+    expect(headers[1]).toHaveTextContent('Name');
     expect(screen.queryByRole('button', { name: /move/i })).not.toBeInTheDocument();
   });
 
@@ -151,49 +175,63 @@ const largeData: Item[] = [
 ];
 
 function checkboxFor(name: string) {
-  const row = screen
-    .getAllByRole('row')
-    .find(it => it.closest('tbody') && it.textContent === name)!;
+  const row = screen.getAllByRole('row').find(it => {
+    const number = it.querySelector('td[data-index]')?.textContent ?? '';
+    return it.closest('tbody') && it.textContent?.slice(number.length) === name;
+  })!;
   return within(row).getByRole('checkbox') as HTMLInputElement;
 }
 
 function selectAllCheckbox() {
-  return within(screen.getAllByRole('columnheader')[0]).getByRole('checkbox') as HTMLInputElement;
+  return within(screen.getAllByRole('columnheader')[1]).getByRole('checkbox') as HTMLInputElement;
 }
 
-describe('Table grouping with pagination and selection', () => {
-  it('repeats the heading of a group that continues from the previous page', () => {
-    renderTable({ data: largeData, initialPage: 2 });
-
-    expect(bodyRowTexts()).toEqual([
-      'team: blue(12)continued',
-      'blue-10',
-      'blue-11',
-      'blue-12',
-      'team: red(4)',
-      'red-1',
-      'red-2',
-      'red-3',
-      'red-4',
-    ]);
+describe('Table grouping with scrolling and selection', () => {
+  it('updates the select-all checkbox when an incomplete list becomes complete', () => {
+    const onLoadMore = vi.fn().mockResolvedValue(undefined);
+    const renderWithCompleteness = (complete: boolean) => (
+      <ThemeProvider theme={theme}>
+        <Table
+          columns={columns}
+          data={data}
+          enableGrouping
+          enableRowSelection
+          hasMore={!complete}
+          hasCompleteSnapshot={complete}
+          onLoadMore={onLoadMore}
+          initialState={{ expanded: true }}
+          state={{ grouping: ['team'], columnVisibility: { team: false } }}
+        />
+      </ThemeProvider>
+    );
+    const { rerender } = render(renderWithCompleteness(false));
+    expect(selectAllCheckbox()).toBeDisabled();
+    rerender(renderWithCompleteness(true));
+    expect(selectAllCheckbox()).toBeEnabled();
   });
 
-  it('does not repeat the heading when a page starts with it', () => {
+  it('shows all groups and rows regardless of a legacy initial page', () => {
+    renderTable({ data: largeData, initialPage: 2 });
+
+    expect(bodyRowTexts()).toHaveLength(18);
+    expect(bodyRowTexts()).toContain('blue-01');
+    expect(bodyRowTexts()).toContain('red-4');
+  });
+
+  it('shows each group heading once', () => {
     renderTable({ data: largeData });
 
     expect(bodyRowTexts().slice(0, 2)).toEqual(['team: blue(12)', 'blue-01']);
-    expect(bodyRowTexts()).toHaveLength(10);
+    expect(bodyRowTexts()).toHaveLength(18);
   });
 
-  it('counts group headings as rows in the pager', () => {
-    // Pages are made of rows, headings included, and MRT derives the number of pages from
-    // the same count, so counting only the grouped rows would make the last rows unreachable.
+  it('counts data rows rather than group headings', () => {
     renderTable({ data: largeData });
 
-    expect(screen.getByText('1-10 of 18')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'translation|Count' })).toHaveTextContent('16');
   });
 
-  it('collapses a group from its repeated heading', () => {
+  it('collapses a group after scrolling replaces pagination', () => {
     renderTable({ data: largeData, initialPage: 2 });
 
     fireEvent.click(screen.getByRole('button', { name: /team: blue \(12\)/ }));
@@ -201,7 +239,7 @@ describe('Table grouping with pagination and selection', () => {
     expect(bodyRowTexts()).not.toContain('blue-10');
   });
 
-  it('selects only the visible rows from the select all checkbox', () => {
+  it('selects filtered rows even inside collapsed groups', () => {
     renderTable({ data: data, enableRowSelection: true });
 
     fireEvent.click(screen.getByRole('button', { name: 'team: blue (2)' }));
@@ -212,10 +250,9 @@ describe('Table grouping with pagination and selection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'team: blue (2)' }));
 
-    expect(checkboxFor('charlie')).not.toBeChecked();
-    expect(checkboxFor('alpha')).not.toBeChecked();
-    expect(selectAllCheckbox()).not.toBeChecked();
-    expect(selectAllCheckbox()).toHaveAttribute('data-indeterminate', 'true');
+    expect(checkboxFor('charlie')).toBeChecked();
+    expect(checkboxFor('alpha')).toBeChecked();
+    expect(selectAllCheckbox()).toBeChecked();
   });
 
   it('clears the visible rows from the select all checkbox while a group is collapsed', () => {
@@ -229,17 +266,17 @@ describe('Table grouping with pagination and selection', () => {
     expect(selectAllCheckbox()).not.toBeChecked();
   });
 
-  it('does not show select all as partly selected for rows in a collapsed group', () => {
+  it('shows partial selection when selected rows are in a collapsed group', () => {
     renderTable({ data: data, enableRowSelection: true });
 
     fireEvent.click(checkboxFor('bravo'));
     fireEvent.click(screen.getByRole('button', { name: 'team: red (1)' }));
 
     expect(selectAllCheckbox()).not.toBeChecked();
-    expect(selectAllCheckbox()).toHaveAttribute('data-indeterminate', 'false');
+    expect(selectAllCheckbox()).toHaveAttribute('data-indeterminate', 'true');
   });
 
-  it('does not show select all as partly selected for rows on another page', () => {
+  it('includes all rows in the partial selection state', () => {
     renderTable({
       data: largeData,
       enableRowSelection: true,
@@ -249,7 +286,7 @@ describe('Table grouping with pagination and selection', () => {
     });
 
     expect(selectAllCheckbox()).not.toBeChecked();
-    expect(selectAllCheckbox()).toHaveAttribute('data-indeterminate', 'false');
+    expect(selectAllCheckbox()).toHaveAttribute('data-indeterminate', 'true');
   });
 
   it('updates select all when another row on screen becomes selectable', () => {

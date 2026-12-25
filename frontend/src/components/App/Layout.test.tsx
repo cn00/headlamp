@@ -16,7 +16,7 @@
 
 import { configureStore } from '@reduxjs/toolkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -313,6 +313,16 @@ describe('Layout rendering, config merging, and theme handling', () => {
   it('renders Layout when plugins are loaded and theme config is ready', () => {
     const { getByTestId } = renderLayout();
     expect(getByTestId('route-switcher')).toBeTruthy();
+  });
+
+  it('tracks horizontal page scrolling for the pinned navigation and toolbar', () => {
+    const { getByRole } = renderLayout();
+    const main = getByRole('main');
+
+    fireEvent.scroll(main, { target: { scrollLeft: 120 } });
+    expect(main.style.getPropertyValue('--headlamp-main-scroll-left')).toBe('120px');
+    fireEvent.scroll(main, { target: { scrollLeft: 0 } });
+    expect(main.style.getPropertyValue('--headlamp-main-scroll-left')).toBe('0px');
   });
 
   it('dispatches applyBackendThemeConfig on fetchConfig error when theme config is not ready', async () => {

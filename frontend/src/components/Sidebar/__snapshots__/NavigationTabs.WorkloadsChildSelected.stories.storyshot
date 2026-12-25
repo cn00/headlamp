@@ -5,7 +5,8 @@
     >
       <nav
         aria-label="Main Navigation"
-        class="MuiBox-root css-1qm1lh"
+        class="MuiBox-root css-jlqkg7"
+        data-main-navigation="true"
       >
         <div
           class="MuiTabs-root css-4u6pf8-MuiTabs-root"

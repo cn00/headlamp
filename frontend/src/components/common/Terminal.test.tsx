@@ -296,20 +296,18 @@ describe('Terminal', () => {
     }
 
     let getSelectionSpy: ReturnType<typeof vi.spyOn> | null = null;
-    const originalUserAgent = window.navigator.userAgent;
+    const originalDesktopApi = window.desktopApi;
 
     beforeEach(() => {
-      Object.defineProperty(window.navigator, 'userAgent', {
-        value: 'Electron',
-        configurable: true,
-      });
+      window.desktopApi = { platform: 'darwin' };
     });
 
     afterEach(() => {
-      Object.defineProperty(window.navigator, 'userAgent', {
-        value: originalUserAgent,
-        configurable: true,
-      });
+      if (originalDesktopApi === undefined) {
+        delete (window as Partial<Window>).desktopApi;
+      } else {
+        window.desktopApi = originalDesktopApi;
+      }
       getSelectionSpy?.mockRestore();
       getSelectionSpy = null;
       delete (navigator as any).clipboard;

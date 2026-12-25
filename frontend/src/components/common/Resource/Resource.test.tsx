@@ -201,9 +201,9 @@ describe('ConditionsTable', () => {
     );
 
     const rows = screen.getAllByRole('row');
-    const epochUpdateCell = within(rows[1]).getAllByRole('cell')[3];
-    const nullUpdateCell = within(rows[2]).getAllByRole('cell')[3];
-    const undefinedUpdateCell = within(rows[3]).getAllByRole('cell')[3];
+    const epochUpdateCell = within(rows[1]).getAllByRole('cell')[4];
+    const nullUpdateCell = within(rows[2]).getAllByRole('cell')[4];
+    const undefinedUpdateCell = within(rows[3]).getAllByRole('cell')[4];
 
     expect(epochUpdateCell.querySelector('p')).toHaveAttribute(
       'aria-label',
@@ -234,7 +234,7 @@ describe('ConditionsTable', () => {
         </ThemedContext>
       </TestContext>
     );
-    const cell = within(screen.getAllByRole('row')[1]).getAllByRole('cell')[3];
+    const cell = within(screen.getAllByRole('row')[1]).getAllByRole('cell')[4];
     expect(cell.querySelector('p')).toHaveAttribute('aria-label', '2026-01-02T00:00:00.000Z');
   });
 });
@@ -965,12 +965,12 @@ describe('ConditionsTable', () => {
         </ThemedContext>
       </TestContext>
     );
-    expect(screen.getAllByRole('cell').map(cell => cell.textContent)).toEqual([
-      'www.example.com/gate-1',
-      'True',
-      '-',
-      'GateOpen',
-    ]);
+    expect(
+      screen
+        .getAllByRole('cell')
+        .filter(cell => !cell.hasAttribute('data-index'))
+        .map(cell => cell.textContent)
+    ).toEqual(['www.example.com/gate-1', 'True', '-', 'GateOpen']);
   });
 });
 

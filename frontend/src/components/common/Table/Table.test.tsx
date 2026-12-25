@@ -39,7 +39,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     // Keys stand in for their translation, with the interpolation i18next would do.
     t: (key: string, values?: Record<string, unknown>) =>
-      key.replace(/{{(\w+)}}/g, (_match, name) => String(values?.[name])),
+      key.replace(/{{\s*(\w+)\s*}}/g, (_match, name) => String(values?.[name])),
     i18n: { language: 'en' },
   }),
 }));
@@ -63,6 +63,26 @@ vi.mock('./ColumnVisibilityButton', () => ({
   ColumnVisibilityButton: () => <button data-testid="column-visibility" />,
 }));
 
+vi.mock('./useTableVirtualizer', async importOriginal => ({
+  ...(await importOriginal<typeof import('./useTableVirtualizer')>()),
+  useTableVirtualizer: (count: number) => ({
+    maxHeight: 400,
+    headerHeight: 0,
+    navigationHeight: 0,
+    virtualizer: {
+      getVirtualItems: () =>
+        Array.from({ length: count }, (_, index) => ({
+          index,
+          key: index,
+          start: index * 44,
+          end: (index + 1) * 44,
+        })),
+      getTotalSize: () => count * 44,
+      measureElement: vi.fn(),
+    },
+  }),
+}));
+
 vi.mock('material-react-table', () => ({
   MRT_BottomToolbar: () => <div data-testid="bottom-toolbar" />,
   MRT_TableBodyCell: ({ cell }: any) => {
@@ -80,7 +100,7 @@ vi.mock('material-react-table', () => ({
       </td>
     );
   },
-  MRT_TableHeadCell: () => <th>Selection</th>,
+  MRT_TableHeadCell: () => <th className="MuiTableCell-head">Selection</th>,
   MRT_ToggleDensePaddingButton: () => <button data-testid="density-toggle" />,
   MRT_ToggleFiltersButton: () => <button data-testid="filters-toggle" />,
   MRT_ToggleFullScreenButton: () => <button data-testid="fullscreen-toggle" />,
@@ -90,10 +110,11 @@ vi.mock('material-react-table', () => ({
     tableMocks.options = options;
     const rows = options.data.map((item: Record<string, unknown>, index: number) => {
       const row: any = {
-        id: String(index),
+        id: typeof item.id === 'string' ? item.id : String(index),
         original: item,
-        getCanSelect: () => true,
+        getCanSelect: () => item.selectable !== false,
         getIsSelected: () => false,
+        getIsGrouped: () => false,
       };
       row.getVisibleCells = () => [
         {
@@ -125,6 +146,11 @@ vi.mock('material-react-table', () => ({
         },
       ],
       getRowModel: () => ({ rows }),
+      getFilteredRowModel: () => ({
+        rows: tableMocks.forceNoRows ? [] : rows,
+        flatRows: tableMocks.forceNoRows ? [] : rows,
+      }),
+      getCoreRowModel: () => ({ rows, flatRows: rows }),
       getSelectedRowModel: () => ({ flatRows: [], rows: [] }),
       getState: () => ({
         ...options.state,
@@ -143,6 +169,8 @@ vi.mock('material-react-table', () => ({
 const theme = createMuiTheme({ base: 'light', name: 'light' });
 
 interface TestRow {
+  id?: string;
+  selectable?: boolean;
   /** Optional name used by additional data columns. */
   name?: string;
   /** Value rendered by the custom selection column. */
@@ -177,35 +205,13 @@ describe('empty bottom toolbar spacing', () => {
     expect(tableMocks.options.muiTopToolbarProps.sx.height).toBe('3.5rem');
   });
 
-  it('preserves the toolbar by default', () => {
-    renderTable();
-    expect(screen.getByTestId('bottom-toolbar')).toBeTruthy();
-  });
-
-  it('collapses an empty toolbar only when opted in', () => {
-    renderTable({ hideEmptyBottomToolbar: true });
-    expect(screen.queryByTestId('bottom-toolbar')).toBeNull();
-  });
-
-  it('retains pagination for larger lists', () => {
+  it('shows the row count without pagination for larger lists', () => {
     renderTable({
-      hideEmptyBottomToolbar: true,
       data: Array.from({ length: 11 }, () => ({ selected: false })),
     });
-    expect(screen.getByTestId('bottom-toolbar')).toBeTruthy();
-  });
-
-  it.each([
-    { isLoading: true },
-    { isSaving: true },
-    { showProgressBars: true },
-    { showAlertBanner: true },
-    { showToolbarDropZone: true },
-    { grouping: ['selected'] },
-    { rowSelection: { '0': true } },
-  ])('retains footer status for %j', state => {
-    renderTable({ hideEmptyBottomToolbar: true, state });
-    expect(screen.getByTestId('bottom-toolbar')).toBeTruthy();
+    expect(tableMocks.options.enablePagination).toBe(false);
+    expect(screen.getByRole('status', { name: 'translation|Count' })).toHaveTextContent('11');
+    expect(screen.queryByTestId('bottom-toolbar')).toBeNull();
   });
 
   it('retains custom footer actions', () => {
@@ -213,7 +219,7 @@ describe('empty bottom toolbar spacing', () => {
       hideEmptyBottomToolbar: true,
       renderBottomToolbarCustomActions: () => <button>Footer action</button>,
     });
-    expect(screen.getByTestId('bottom-toolbar')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Footer action' })).toBeVisible();
   });
 });
 
@@ -237,6 +243,49 @@ beforeEach(() => {
 });
 
 describe('Table toolbar and selection props', () => {
+  it('keeps the range-selection anchor on the same row after reordering', () => {
+    const data = [
+      { id: 'a', selected: false },
+      { id: 'b', selected: false },
+      { id: 'c', selected: false },
+    ];
+    const columns = [{ accessorKey: 'selected', header: 'Selection' }];
+    const { rerender } = renderTable({ columns, data, enableRowSelection: true });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Custom selection for a' }));
+    tableMocks.setRowSelection.mockClear();
+
+    rerender(
+      <ThemeProvider theme={theme}>
+        <Table columns={columns} data={[data[2], data[0], data[1]]} enableRowSelection />
+      </ThemeProvider>
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Custom selection for b' }), {
+      shiftKey: true,
+    });
+
+    const update = tableMocks.setRowSelection.mock.lastCall?.[0];
+    expect(update({})).toEqual({ a: true, b: true });
+  });
+
+  it('does not include unselectable rows in a shift range', () => {
+    renderTable({
+      data: [
+        { id: 'a', selected: false },
+        { id: 'b', selected: false, selectable: false },
+        { id: 'c', selected: false },
+      ],
+      enableRowSelection: true,
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Custom selection for a' }));
+    tableMocks.setRowSelection.mockClear();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Custom selection for c' }), {
+      shiftKey: true,
+    });
+
+    const update = tableMocks.setRowSelection.mock.lastCall?.[0];
+    expect(update({})).toEqual({ a: true, c: true });
+  });
+
   it.each([
     { data: [] },
     { data: [], loading: true },
@@ -491,7 +540,7 @@ describe('Table toolbar and selection props', () => {
   it('ignores clicks outside checkboxes', () => {
     renderTable({ enableRowSelection: true });
 
-    fireEvent.click(screen.getByRole('cell'));
+    fireEvent.click(screen.getAllByRole('cell')[0]);
 
     expect(tableMocks.setRowSelection).not.toHaveBeenCalled();
   });
@@ -565,10 +614,10 @@ describe('Table responsive visibility and horizontal scrolling', () => {
     renderTable({ columns });
     expect(tableMocks.options.state.columnVisibility).toEqual({ name: false, detail: false });
     const table = screen.getByRole('table');
-    expect(table).not.toHaveAttribute('tabindex');
-    expect(getComputedStyle(table).gridTemplateColumns).toBe('1fr');
-    expect(screen.getByTestId('top-toolbar').parentElement).toBe(table.parentElement);
-    expect(screen.getByTestId('bottom-toolbar').parentElement).toBe(table.parentElement);
+    expect(table).toHaveAttribute('tabindex', '0');
+    expect(getComputedStyle(table).gridTemplateColumns).toBe('48px 1fr');
+    expect(table.parentElement).not.toHaveAttribute('tabindex');
+    expect(table.parentElement).not.toContainElement(screen.getByTestId('top-toolbar'));
   });
 
   it('preserves a local show/hide choice while resizing without remounting or losing focus', () => {
@@ -580,14 +629,14 @@ describe('Table responsive visibility and horizontal scrolling', () => {
     expect(tableMocks.options.state.columnVisibility).toEqual({ name: true, detail: false });
     expect(table).toHaveAttribute('tabindex', '0');
     expect(getComputedStyle(table).gridTemplateColumns).toBe(
-      'minmax(100px, 1fr) minmax(100px, 1fr)'
+      '48px minmax(100px, 1fr) minmax(100px, 1fr)'
     );
     expect(checkbox).toHaveFocus();
 
     act(() => resize(600));
     expect(tableMocks.options.state.columnVisibility).toEqual({ name: true, detail: false });
-    expect(table).not.toHaveAttribute('tabindex');
-    expect(getComputedStyle(table).gridTemplateColumns).toBe('1fr 1fr');
+    expect(table).toHaveAttribute('tabindex', '0');
+    expect(getComputedStyle(table).gridTemplateColumns).toBe('48px 1fr 1fr');
     act(() => resize(150));
     expect(screen.getByRole('table')).toBe(table);
     expect(screen.getByRole('checkbox')).toBe(checkbox);
@@ -595,7 +644,7 @@ describe('Table responsive visibility and horizontal scrolling', () => {
 
     act(() => tableMocks.options.onColumnVisibilityChange({ name: false, detail: false }));
     expect(tableMocks.options.state.columnVisibility.name).toBe(false);
-    expect(table).not.toHaveAttribute('tabindex');
+    expect(table).toHaveAttribute('tabindex', '0');
     act(() => resize(600));
     expect(tableMocks.options.state.columnVisibility.name).toBe(false);
   });
@@ -604,7 +653,7 @@ describe('Table responsive visibility and horizontal scrolling', () => {
     const columnVisibility = { selection: false, name: false, detail: true };
     renderTable({ columns, initialState: { columnVisibility } });
     expect(tableMocks.options.state.columnVisibility).toEqual(columnVisibility);
-    expect(screen.getByRole('table')).not.toHaveAttribute('tabindex');
+    expect(screen.getByRole('table')).toHaveAttribute('tabindex', '0');
   });
 
   it('keeps the Node column after the user explicitly shows it', () => {
@@ -647,7 +696,7 @@ describe('Table responsive visibility and horizontal scrolling', () => {
       </ThemeProvider>
     );
     expect(tableMocks.options.state.columnVisibility).toEqual({ name: false, detail: false });
-    expect(screen.getByRole('table')).not.toHaveAttribute('tabindex');
+    expect(screen.getByRole('table')).toHaveAttribute('tabindex', '0');
   });
 
   it.each([
@@ -668,16 +717,39 @@ describe('Table responsive visibility and horizontal scrolling', () => {
       act(() => tableMocks.options.onColumnVisibilityChange({ selection: true, name: true }));
       const table = screen.getByRole('table');
       expect(table).toHaveAttribute('tabindex', '0');
-      expect(getComputedStyle(table).overflowX).toBe('auto');
+      expect(getComputedStyle(table.parentElement!).overflow).toBe('auto');
       expect(getComputedStyle(table).gridTemplateColumns).toBe(
-        `44px ${expected} ${expected} minmax(52px, 0.05fr)`
+        `48px 44px ${expected} ${expected} minmax(52px, 0.05fr)`
       );
       expect(table).not.toContainElement(screen.getByTestId('top-toolbar'));
-      expect(table).not.toContainElement(screen.getByTestId('bottom-toolbar'));
       table.focus();
       expect(table).toHaveFocus();
     }
   );
+});
+
+describe('page-sticky table header', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('scrolls the table horizontally when explicitly shown columns do not fit', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(150);
+    renderTable({
+      stickyPageHeader: true,
+      columns: [
+        { id: 'selection', accessorKey: 'selected', header: 'Selection' },
+        { id: 'name', accessorKey: 'name', header: 'Name' },
+      ],
+      initialState: { columnVisibility: { selection: true, name: true } },
+    });
+    act(() => tableMocks.options.onColumnVisibilityChange({ selection: true, name: true }));
+
+    const table = screen.getByRole('table');
+    expect(table).toHaveAttribute('tabindex', '0');
+    expect(table.parentElement).toHaveStyle({ overflow: 'auto' });
+    expect(table).toHaveStyle({ minWidth: '248px' });
+  });
 });
 
 describe('Table states and options', () => {
@@ -691,7 +763,7 @@ describe('Table states and options', () => {
     loadingResult.unmount();
 
     renderTable({ data: [], emptyMessage: 'Nothing here' });
-    expect(screen.getByRole('status')).toHaveTextContent('Nothing here');
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('Nothing here');
   });
 
   it('filters data before passing it to Material React Table', () => {
@@ -704,9 +776,10 @@ describe('Table states and options', () => {
     });
 
     expect(tableMocks.options.data).toEqual([{ name: 'keep', selected: false }]);
+    expect(screen.getByRole('status', { name: 'translation|Count' })).toHaveTextContent('1 / 2');
   });
 
-  it('uses caller pagination, ordering, and initial filter options', () => {
+  it('keeps ordering and initial filters without pagination', () => {
     renderTable({
       columns: [
         { accessorKey: 'selected', gridTemplate: 2, header: 'Selection' },
@@ -723,7 +796,7 @@ describe('Table states and options', () => {
       rowsPerPage: [1, 2],
     });
 
-    expect(tableMocks.options.enablePagination).toBe(true);
+    expect(tableMocks.options.enablePagination).toBe(false);
     expect(tableMocks.options.initialState.globalFilter).toBe('first');
     expect(tableMocks.options.state.columnOrder).toEqual([
       'mrt-row-select',
@@ -807,28 +880,125 @@ describe('Table states and options', () => {
     tableMocks.forceNoRows = true;
     renderTable();
 
-    expect(screen.getByRole('status')).toHaveTextContent('No results found');
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('No results found');
   });
 
-  it('updates pagination and stores a changed page size', async () => {
-    renderTable();
-
-    act(() => {
-      tableMocks.options.onPaginationChange(() => ({ pageIndex: 2, pageSize: 25 }));
+  it('does not claim there are no matches while additional rows are available', () => {
+    tableMocks.forceNoRows = true;
+    renderTable({
+      hasMore: true,
+      hasCompleteSnapshot: false,
+      onLoadMore: vi.fn().mockResolvedValue(undefined),
     });
 
-    await waitFor(() => expect(tableMocks.setURLState).toHaveBeenCalledWith(4));
-    expect(tableMocks.setURLState).toHaveBeenCalledWith(25);
-    expect(tableMocks.setTablesRowsPerPage).toHaveBeenCalledWith(25);
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('translation|Incomplete');
+    expect(screen.queryByText('No results found')).not.toBeInTheDocument();
   });
 
-  it('skips pagination updates when there are no rows', () => {
-    const updater = vi.fn();
-    renderTable({ data: [] });
+  it('disables select all until the complete snapshot is loaded', () => {
+    const { rerender } = renderTable({
+      hasMore: true,
+      hasCompleteSnapshot: false,
+      onLoadMore: vi.fn().mockResolvedValue(undefined),
+    });
+    expect(tableMocks.options.muiSelectAllCheckboxProps({}).disabled).toBe(true);
+    rerender(
+      <ThemeProvider theme={theme}>
+        <Table
+          columns={[{ accessorKey: 'selected', header: 'Selection' }]}
+          data={[{ selected: false }]}
+          hasCompleteSnapshot
+        />
+      </ThemeProvider>
+    );
+    expect(tableMocks.options.muiSelectAllCheckboxProps({}).disabled).toBe(false);
+  });
 
-    tableMocks.options.onPaginationChange(updater);
+  it('does not present an unfiltered estimate as a filtered total', () => {
+    renderTable({
+      hasMore: true,
+      onLoadMore: vi.fn().mockResolvedValue(undefined),
+      remainingItemCount: 4,
+      initialState: { globalFilter: 'match' },
+    });
 
-    expect(updater).not.toHaveBeenCalled();
+    const count = screen.getByRole('status', { name: 'translation|Count' });
+    expect(count).toHaveTextContent('1 loaded');
+    expect(count).not.toHaveTextContent('~5');
+  });
+
+  it('reports manual pagination without a scrolling loader as incomplete', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderTable({ manualPagination: true });
+
+    expect(screen.getByText('translation|Incomplete')).toBeVisible();
+    expect(tableMocks.options.muiSelectAllCheckboxProps({}).disabled).toBe(true);
+    expect(error).toHaveBeenCalledWith(
+      'A manually paginated table must supply hasMore, onLoadMore, and accumulated rows.'
+    );
+    error.mockRestore();
+  });
+
+  it('loads the next batch near the end and exposes failures for retry', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onLoadMore = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Could not load rows'))
+      .mockResolvedValueOnce(undefined);
+    renderTable({ hasMore: true, hasCompleteSnapshot: false, onLoadMore });
+    const scrollArea = screen.getByRole('table').parentElement!;
+    Object.defineProperties(scrollArea, {
+      clientHeight: { configurable: true, value: 100 },
+      scrollHeight: { configurable: true, value: 500 },
+      scrollTop: { configurable: true, value: 400, writable: true },
+    });
+
+    fireEvent.scroll(scrollArea);
+    await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('Could not load rows')).toBeVisible();
+    expect(tableMocks.options.muiSelectAllCheckboxProps({}).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'translation|Try Again' }));
+    await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(2));
+    error.mockRestore();
+  });
+
+  it('can continue an empty batch without a scrollbar', async () => {
+    const onLoadMore = vi.fn().mockResolvedValue(undefined);
+    renderTable({ data: [], hasMore: true, hasCompleteSnapshot: false, onLoadMore });
+    const scrollArea = screen
+      .getAllByText('translation|Incomplete')
+      .map(element => element.closest('[tabindex="0"]'))
+      .find(Boolean)!;
+    Object.defineProperties(scrollArea, {
+      clientHeight: { configurable: true, value: 100 },
+      scrollHeight: { configurable: true, value: 100 },
+    });
+
+    fireEvent.wheel(scrollArea, { deltaY: 20 });
+    await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+    fireEvent.wheel(scrollArea, { deltaY: 20 });
+    await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(2));
+    fireEvent.keyDown(scrollArea, { key: 'End' });
+    await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(3));
+    fireEvent.touchStart(scrollArea, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(scrollArea, { touches: [{ clientY: 80 }] });
+    await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(4));
+  });
+
+  it('offers retry when an empty incomplete result has a loading error', async () => {
+    const onLoadMore = vi.fn().mockResolvedValue(undefined);
+    renderTable({
+      data: [],
+      errorMessage: 'Could not load rows',
+      hasMore: true,
+      hasCompleteSnapshot: false,
+      onLoadMore,
+    });
+
+    expect(screen.getAllByText('Could not load rows').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'translation|Try Again' }));
+    await waitFor(() => expect(onLoadMore).toHaveBeenCalledOnce());
   });
 
   it('hides lower-priority columns when the container is narrow', () => {

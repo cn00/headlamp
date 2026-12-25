@@ -87,7 +87,7 @@ describe('SettingsClusters', () => {
     });
 
     expect(screen.getByText('Cluster Settings')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('No data to be shown.');
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('No data to be shown.');
 
     const emptyStore = createSettingsStore({
       clusters: {},
@@ -102,7 +102,7 @@ describe('SettingsClusters', () => {
       </TestContext>
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent('No data to be shown.');
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('No data to be shown.');
   });
 
   it('renders cluster links and server URLs for configured clusters', () => {

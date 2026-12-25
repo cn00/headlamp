@@ -29,11 +29,18 @@ export interface SectionHeaderProps {
   noPadding?: boolean;
   headerStyle?: HeaderStyle;
   titleSideActions?: React.ReactNode[];
+  /** Place title-side actions with the right-aligned toolbar actions. */
+  titleSideActionsOnRight?: boolean;
 }
 
 export default function SectionHeader(props: SectionHeaderProps) {
-  const { noPadding = false, headerStyle = 'main', titleSideActions = [] } = props;
-  const actions = props.actions || [];
+  const {
+    noPadding = false,
+    headerStyle = 'main',
+    titleSideActions = [],
+    titleSideActionsOnRight = false,
+  } = props;
+  const actions = [...(titleSideActionsOnRight ? titleSideActions : []), ...(props.actions || [])];
   const titleVariants: { [key: string]: Variant } = {
     main: 'h1',
     subsection: 'h2',
@@ -50,10 +57,11 @@ export default function SectionHeader(props: SectionHeaderProps) {
         padding: theme.spacing(noPadding ? 0 : 2),
         paddingTop: theme.spacing(noPadding ? 0 : 3),
       })}
-      spacing={2}
+      spacing={titleSideActionsOnRight ? 0 : 2}
+      display={titleSideActionsOnRight ? 'contents' : undefined}
     >
-      <Grid item>
-        {(!!props.title || titleSideActions.length > 0) && (
+      <Grid item sx={titleSideActionsOnRight ? { marginRight: 'auto' } : undefined}>
+        {(!!props.title || (!titleSideActionsOnRight && titleSideActions.length > 0)) && (
           <Box display="flex" alignItems="center">
             {!!props.title && (
               <Typography
@@ -67,7 +75,7 @@ export default function SectionHeader(props: SectionHeaderProps) {
                 {props.title}
               </Typography>
             )}
-            {!!titleSideActions && (
+            {!titleSideActionsOnRight && !!titleSideActions && (
               <Box ml={1} justifyContent="center">
                 {titleSideActions.map((action, i) => (
                   <React.Fragment key={i}>{action}</React.Fragment>

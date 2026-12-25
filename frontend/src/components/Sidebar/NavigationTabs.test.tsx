@@ -15,7 +15,7 @@
  */
 
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import reducers from '../../redux/reducers/reducers';
 import { TestContext } from '../../test';
@@ -84,6 +84,11 @@ describe('NavigationTabs', () => {
       </TestContext>
     );
 
+    expect(screen.getByRole('navigation', { name: 'Main Navigation' })).toHaveStyle({
+      position: 'sticky',
+      top: '0px',
+    });
+
     // Services should be rendered as a tab
     const servicesTab = screen.getByRole('tab', { name: 'Services' });
     expect(servicesTab).toBeInTheDocument();
@@ -96,5 +101,31 @@ describe('NavigationTabs', () => {
     const netPoliciesTab = screen.getByRole('tab', { name: 'Network Policies' });
     expect(netPoliciesTab).toBeInTheDocument();
     expect(netPoliciesTab).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('keeps both navigation levels in the same sticky container', () => {
+    vi.mocked(useSidebarItems).mockReturnValue([
+      {
+        name: 'network',
+        label: 'Network',
+        subList: [
+          {
+            name: 'policies',
+            label: 'Policies',
+            subList: [{ name: 'networkPolicies', label: 'Network Policies' }],
+          },
+        ],
+      },
+    ]);
+
+    render(
+      <TestContext store={mockStore('networkPolicies')}>
+        <NavigationTabs />
+      </TestContext>
+    );
+
+    const navigation = screen.getByRole('navigation', { name: 'Main Navigation' });
+    expect(navigation).toHaveStyle({ position: 'sticky', top: '0px' });
+    expect(within(navigation).getAllByRole('tablist')).toHaveLength(2);
   });
 });

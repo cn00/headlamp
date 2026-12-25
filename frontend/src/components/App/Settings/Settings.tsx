@@ -25,7 +25,6 @@ import { useDispatch } from 'react-redux';
 import { isElectron } from '../../../helpers/isElectron';
 import LocaleSelect from '../../../i18n/LocaleSelect/LocaleSelect';
 import { setAppSettings } from '../../../redux/configSlice';
-import { defaultTableRowsPerPageOptions } from '../../../redux/configSlice';
 import { HeadlampEventType, useEventCallback } from '../../../redux/headlampEventSlice';
 import { useTypedSelector } from '../../../redux/hooks';
 import { uiSlice } from '../../../redux/uiSlice';
@@ -38,7 +37,6 @@ import { PreferredThemeSelectors } from '../../Sidebar/ThemeToggleButton/Preferr
 import { rememberThemeChoiceIfEnabled } from '../../Sidebar/ThemeToggleButton/ThemeToggleButton';
 import { setTheme, useAppThemes } from '../themeSlice';
 import DrawerModeSettings from './DrawerModeSettings';
-import NumRowsInput from './NumRowsInput';
 import { ShortcutsList } from './ShortcutsSettings';
 import { ThemePreview } from './ThemePreview';
 
@@ -69,7 +67,6 @@ export default function Settings() {
   const { t } = useTranslation(['translation']);
   const theme = useTheme();
   const timezone = useSetting<string>('timezone');
-  const tableRows = useSetting<number[]>('tableRowsPerPageOptions');
   const sidebarSort = useSetting<boolean>('sidebarSortAlphabetically');
   const expandGraphSetting = useSetting<boolean>('expandLargeGraph');
   const evict = useSetting<boolean>('useEvict');
@@ -110,7 +107,6 @@ export default function Settings() {
   const sidebarLabelID = 'sort-sidebar-label';
   const evictLabelID = 'use-evict-label';
   const trayIconLabelID = 'tray-icon-label';
-  const tableRowsLabelID = 'rows-per-page-label';
   const timezoneLabelID = 'timezone-label';
   const expandGraphID = 'expand-graph-label';
   const tutorialTooltipsID = 'tutorial-tooltips-label';
@@ -141,20 +137,6 @@ export default function Settings() {
           {
             name: t('translation|Resource details view'),
             value: <DrawerModeSettings />,
-          },
-          {
-            name: t('translation|Number of rows for tables'),
-            value: (
-              <AdminControlled disabled={tableRows.disabled} t={t}>
-                <NumRowsInput
-                  defaultValue={tableRows.value || defaultTableRowsPerPageOptions}
-                  nameLabelID={tableRowsLabelID}
-                  disabled={tableRows.disabled}
-                />
-              </AdminControlled>
-            ),
-            nameID: tableRowsLabelID,
-            hide: tableRows.hidden,
           },
           {
             name: t('translation|Timezone to display for dates'),

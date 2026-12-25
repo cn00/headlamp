@@ -25,6 +25,27 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+vi.mock('./Table/useTableVirtualizer', async importOriginal => ({
+  ...(await importOriginal<typeof import('./Table/useTableVirtualizer')>()),
+  useTableVirtualizer: (count: number) => ({
+    maxHeight: 400,
+    headerHeight: 0,
+    navigationHeight: 0,
+    virtualizer: {
+      getVirtualItems: () =>
+        Array.from({ length: count }, (_, index) => ({
+          index,
+          key: index,
+          start: index * 44,
+          end: (index + 1) * 44,
+        })),
+      getTotalSize: () => count * 44,
+      measureElement: vi.fn(),
+      measure: vi.fn(),
+    },
+  }),
+}));
+
 const theme = createMuiTheme({ base: 'light', name: 'light' });
 const columns: SimpleTableProps['columns'] = [{ label: 'Value', datum: 'value' }];
 
@@ -51,7 +72,10 @@ function renderTable(props: SimpleTableProps, contextProps: TestContextProps = {
  * @returns The text content for each body cell.
  */
 function getBodyCellText() {
-  return screen.getAllByRole('cell').map(cell => cell.textContent);
+  return screen
+    .getAllByRole('cell')
+    .filter(cell => !cell.hasAttribute('data-index'))
+    .map(cell => cell.textContent);
 }
 
 describe('SimpleTable', () => {
@@ -62,8 +86,8 @@ describe('SimpleTable', () => {
       showPagination: false,
     });
 
-    expect(getComputedStyle(screen.getByRole('cell')).overflow).not.toBe('hidden');
-    expect(getComputedStyle(screen.getByRole('columnheader')).overflow).toBe('hidden');
+    expect(getComputedStyle(screen.getAllByRole('cell')[1]).overflow).not.toBe('hidden');
+    expect(getComputedStyle(screen.getAllByRole('columnheader')[1]).overflow).toBe('hidden');
   });
 
   it('renders loading, error, and custom empty states', () => {
@@ -88,7 +112,8 @@ describe('SimpleTable', () => {
       </TestContext>
     );
     expect(screen.getAllByText('No values configured')).toHaveLength(2);
-    expect(screen.getByRole('status')).toHaveTextContent('No values configured');
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent('No values configured');
+    expect(screen.getByRole('status', { name: 'translation|Count' })).toHaveTextContent('0');
   });
 
   it('renders getter values, row colors, cell properties, and no header', () => {
@@ -118,7 +143,37 @@ describe('SimpleTable', () => {
     });
 
     expect(screen.getByText('No data matching the filter criteria.')).toBeVisible();
-    expect(screen.getByRole('cell')).toHaveStyle({ gridColumn: 'span 1' });
+    expect(screen.getByRole('cell')).toHaveStyle({ gridColumn: 'span 2' });
+  });
+
+  it('shows filtered and total counts with sequential row numbers', () => {
+    renderTable({
+      columns,
+      data: [{ value: 'keep' }, { value: 'remove' }],
+      filterFunction: row => row.value === 'keep',
+    });
+
+    expect(screen.getByRole('status', { name: 'translation|Count' })).toHaveTextContent('1 / 2');
+    expect(screen.getByRole('row', { name: '1 keep' })).toBeVisible();
+  });
+
+  it('updates a stable filter when its external criteria change', () => {
+    let selected = 'first';
+    const data = [{ value: 'first' }, { value: 'second' }];
+    const filterFunction = (row: { value: string }) => row.value === selected;
+    const { rerender } = renderTable({ columns, data, filterFunction });
+    expect(screen.getByText('first')).toBeVisible();
+
+    selected = 'second';
+    rerender(
+      <TestContext>
+        <ThemeProvider theme={theme}>
+          <SimpleTable columns={columns} data={data} filterFunction={filterFunction} />
+        </ThemeProvider>
+      </TestContext>
+    );
+    expect(screen.getByText('second')).toBeVisible();
+    expect(screen.queryByText('first')).not.toBeInTheDocument();
   });
 
   it('sorts datum values in both directions', async () => {
@@ -169,7 +224,7 @@ describe('SimpleTable', () => {
     await waitFor(() => expect(getBodyCellText()).toEqual(['x', 'long']));
   });
 
-  it('changes pages and rows per page', async () => {
+  it('shows all rows without pagination', () => {
     renderTable({
       columns,
       data: [{ value: 'first' }, { value: 'second' }, { value: 'third' }],
@@ -177,16 +232,11 @@ describe('SimpleTable', () => {
       showPagination: true,
     });
 
-    expect(getBodyCellText()).toEqual(['first']);
-    fireEvent.click(screen.getByRole('button', { name: 'next page' }));
-    await waitFor(() => expect(getBodyCellText()).toEqual(['second']));
-
-    fireEvent.mouseDown(screen.getByRole('combobox'));
-    fireEvent.click(await screen.findByRole('option', { name: '2' }));
-    await waitFor(() => expect(getBodyCellText()).toEqual(['first', 'second']));
+    expect(getBodyCellText()).toEqual(['first', 'second', 'third']);
+    expect(screen.queryByRole('button', { name: 'next page' })).not.toBeInTheDocument();
   });
 
-  it('returns to the first page when refreshing from a later page', async () => {
+  it('updates rows without requiring a pagination refresh', async () => {
     const initialProps: SimpleTableProps = {
       columns,
       data: [{ value: 'old first' }, { value: 'old second' }],
@@ -195,7 +245,7 @@ describe('SimpleTable', () => {
       showPagination: true,
     };
     const { rerender } = renderTable(initialProps);
-    expect(getBodyCellText()).toEqual(['old second']);
+    expect(getBodyCellText()).toEqual(['old first', 'old second']);
 
     rerender(
       <TestContext>
@@ -205,12 +255,11 @@ describe('SimpleTable', () => {
       </TestContext>
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'translation|Refresh' }));
-    await waitFor(() => expect(getBodyCellText()).toEqual(['new first']));
+    await waitFor(() => expect(getBodyCellText()).toEqual(['new first', 'new second']));
     expect(screen.queryByRole('button', { name: 'translation|Refresh' })).not.toBeInTheDocument();
   });
 
-  it('keeps the sort order when refreshing from a later page', async () => {
+  it('keeps the sort order when data changes', async () => {
     const initialProps: SimpleTableProps = {
       columns: [{ label: 'Value', datum: 'value', sort: true }],
       data: [{ value: 'old b' }, { value: 'old a' }],
@@ -220,7 +269,7 @@ describe('SimpleTable', () => {
       showPagination: true,
     };
     const { rerender } = renderTable(initialProps);
-    await waitFor(() => expect(getBodyCellText()).toEqual(['old b']));
+    await waitFor(() => expect(getBodyCellText()).toEqual(['old a', 'old b']));
 
     rerender(
       <TestContext>
@@ -230,11 +279,10 @@ describe('SimpleTable', () => {
       </TestContext>
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'translation|Refresh' }));
-    await waitFor(() => expect(getBodyCellText()).toEqual(['new a']));
+    await waitFor(() => expect(getBodyCellText()).toEqual(['new a', 'new b']));
   });
 
-  it('reflects prefixed page state in the URL', () => {
+  it('ignores legacy prefixed page state', () => {
     renderTable(
       {
         columns,
@@ -247,7 +295,8 @@ describe('SimpleTable', () => {
     );
 
     const table = screen.getByRole('table');
-    expect(within(table).getByRole('cell')).toHaveTextContent('second');
+    expect(within(table).getByText('first')).toBeVisible();
+    expect(within(table).getByText('second')).toBeVisible();
   });
 
   describe('default sorting with nullish values (regression tests)', () => {

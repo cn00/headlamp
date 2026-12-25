@@ -16,12 +16,6 @@
 
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +23,7 @@ import { KubeObject } from '../../../lib/k8s/KubeObject';
 import type { RevisionInfo } from '../../../lib/k8s/rollback';
 import { DateLabel } from '../Label';
 import SectionBox from '../SectionBox';
+import SimpleTable from '../SimpleTable';
 
 interface RevisionHistorySectionProps {
   /** The resource to show revision history for */
@@ -120,53 +115,49 @@ export default function RevisionHistorySection(props: RevisionHistorySectionProp
         </Typography>
       )}
       {!loading && !error && revisions.length > 0 && (
-        <TableContainer>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('translation|Revision')}</TableCell>
-                <TableCell>{t('translation|Created')}</TableCell>
-                <TableCell>{t('translation|Images')}</TableCell>
-                <TableCell>{t('translation|Status')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {revisions.map(rev => (
-                <TableRow key={rev.revision}>
-                  <TableCell>
-                    <Typography variant="body2">{rev.revision}</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <DateLabel date={rev.createdAt} />
-                  </TableCell>
-                  <TableCell>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                      {rev.images.map((img, i) => (
-                        <Typography key={i} variant="body2" sx={{ fontFamily: 'monospace' }}>
-                          {img}
-                        </Typography>
-                      ))}
-                    </Box>
-                  </TableCell>
-                  <TableCell>
-                    {rev.isCurrent ? (
-                      <Chip
-                        label={t('translation|Current')}
-                        size="small"
-                        color="primary"
-                        variant="outlined"
-                      />
-                    ) : (
-                      <Typography variant="body2" color="text.secondary">
-                        {t('translation|Previous')}
-                      </Typography>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <SimpleTable
+          data={revisions}
+          columns={[
+            {
+              label: t('translation|Revision'),
+              getter: (rev: RevisionInfo) => (
+                <Typography variant="body2">{rev.revision}</Typography>
+              ),
+            },
+            {
+              label: t('translation|Created'),
+              getter: (rev: RevisionInfo) => <DateLabel date={rev.createdAt} />,
+            },
+            {
+              label: t('translation|Images'),
+              getter: (rev: RevisionInfo) => (
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                  {rev.images.map((img, i) => (
+                    <Typography key={i} variant="body2" sx={{ fontFamily: 'monospace' }}>
+                      {img}
+                    </Typography>
+                  ))}
+                </Box>
+              ),
+            },
+            {
+              label: t('translation|Status'),
+              getter: (rev: RevisionInfo) =>
+                rev.isCurrent ? (
+                  <Chip
+                    label={t('translation|Current')}
+                    size="small"
+                    color="primary"
+                    variant="outlined"
+                  />
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    {t('translation|Previous')}
+                  </Typography>
+                ),
+            },
+          ]}
+        />
       )}
     </SectionBox>
   );

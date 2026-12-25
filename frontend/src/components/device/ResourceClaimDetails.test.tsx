@@ -91,7 +91,9 @@ describe('ResourceClaimAllocatedDevices', () => {
   it('says that a pending claim has no devices yet', () => {
     renderInContext(<ResourceClaimAllocatedDevices claim={pendingClaim} />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('No devices are allocated yet.');
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent(
+      'No devices are allocated yet.'
+    );
   });
 
   it('shows the health the consuming Pod reports for each device', () => {
@@ -263,6 +265,8 @@ describe('ResourceClaimConsumers', () => {
   it('says that nothing uses a pending claim', () => {
     renderInContext(<ResourceClaimConsumers claim={pendingClaim} />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('Nothing uses this claim yet.');
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent(
+      'Nothing uses this claim yet.'
+    );
   });
 });

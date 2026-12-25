@@ -15,7 +15,7 @@
  */
 
 import { ThemeProvider } from '@mui/material/styles';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { createMuiTheme } from '../../lib/themes';
@@ -64,6 +64,6 @@ describe('RuleMatches', () => {
     renderWithTheme(<RuleMatches matches={[{ path: { type: 'PathPrefix', value: '/' } }]} />);
 
     expect(screen.getByText('/')).toBeInTheDocument();
-    expect(screen.queryByText(/:/)).not.toBeInTheDocument();
+    expect(within(screen.getByRole('table')).queryByText(/:/)).not.toBeInTheDocument();
   });
 });

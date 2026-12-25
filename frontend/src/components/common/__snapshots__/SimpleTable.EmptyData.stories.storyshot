@@ -20,6 +20,19 @@
           No Custom Resource Definitions found in this cluster.
         </p>
       </div>
+      <div
+        class="MuiBox-root css-jomnwy"
+      >
+        <output
+          aria-label="Count"
+          class="MuiTypography-root MuiTypography-caption css-70yeff-MuiTypography-root"
+        >
+          Count
+          :
+           
+          0
+        </output>
+      </div>
     </div>
   </div>
 </body>

@@ -32,7 +32,7 @@ In [Tutorial 5](../working-with-kubernetes-data-advanced/), you created a custom
 
 | Component | Purpose | Features |
 |-----------|---------|----------|
-| `ResourceListView` | Display lists of Kubernetes resources | Sorting, filtering, pagination, row actions |
+| `ResourceListView` | Display lists of Kubernetes resources | Sorting, filtering, virtual scrolling, row actions |
 | `DetailsGrid` | Display detailed information about a single resource | Automatic metadata display, extra info sections, event integration |
 
 ### What You'll Build
@@ -123,7 +123,7 @@ registerSidebarEntry({
 | Manual `useList()` hook | `resourceClass` prop handles it automatically |
 | Manual loading/error states | Automatic handling |
 | Basic `<Table>` component | Full-featured `ResourceListView` |
-| Manual pagination | Built-in pagination |
+| Manual pagination | Built-in virtual scrolling |
 | No filtering | Automatic namespace filtering |
 
 ### Step 2: Test It
@@ -141,6 +141,10 @@ registerSidebarEntry({
 - Use the namespace filter to show pods from specific namespaces
 - Click the three dots on a row to see actions
 - Select multiple rows with checkboxes
+
+For manually paginated data, pass accumulated rows with `hasMore` and an
+`onLoadMore` callback. Set `hasCompleteSnapshot` to `false` until all matching
+rows are loaded so select-all remains unavailable for incomplete results.
 
 ![Screenshot of the My Pods list page with the ResourceListView component highlighted](./pods-list-page.png)
 

@@ -127,14 +127,9 @@ describe('PoolAvailability', () => {
     renderPage();
 
     const row = (await screen.findByText('worker-1', { selector: 'td' })).closest('tr')!;
-    expect([...row.querySelectorAll('td')].map(cell => cell.textContent)).toEqual([
-      'worker-1',
-      'worker-1',
-      '0',
-      '4',
-      '0',
-      '4',
-    ]);
+    expect([...row.querySelectorAll('td:not([data-index])')].map(cell => cell.textContent)).toEqual(
+      ['worker-1', 'worker-1', '0', '4', '0', '4']
+    );
     expect(mockPost).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ spec: { driver } }),
@@ -199,14 +194,11 @@ describe('PoolAvailability', () => {
     const label = await screen.findByText('Incomplete');
     expect(label).toHaveAttribute('tabindex', '0');
     expect(screen.getByLabelText('PoolIncomplete: 1 of 2 slices published')).toBeVisible();
-    expect([...label.closest('tr')!.querySelectorAll('td')].map(cell => cell.textContent)).toEqual([
-      'worker-0',
-      'worker-0',
-      'Incomplete',
-      '-',
-      '-',
-      '-',
-    ]);
+    expect(
+      [...label.closest('tr')!.querySelectorAll('td:not([data-index])')].map(
+        cell => cell.textContent
+      )
+    ).toEqual(['worker-0', 'worker-0', 'Incomplete', '-', '-', '-']);
   });
 
   it('shows the counts of a pool that has another validation error', async () => {
@@ -221,14 +213,11 @@ describe('PoolAvailability', () => {
     const label = await screen.findByText('Validation error');
     expect(label).toHaveAttribute('tabindex', '0');
     expect(screen.getByLabelText('PartitionTypeMissing: gpu-0')).toBeVisible();
-    expect([...label.closest('tr')!.querySelectorAll('td')].map(cell => cell.textContent)).toEqual([
-      'worker-0',
-      'worker-0',
-      '0Validation error',
-      '1',
-      '0',
-      '4',
-    ]);
+    expect(
+      [...label.closest('tr')!.querySelectorAll('td:not([data-index])')].map(
+        cell => cell.textContent
+      )
+    ).toEqual(['worker-0', 'worker-0', '0Validation error', '1', '0', '4']);
   });
 
   it('says a pool is not counted when it has no counts for another reason', async () => {

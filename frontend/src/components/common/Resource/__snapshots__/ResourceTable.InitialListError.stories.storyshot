@@ -12,13 +12,20 @@
         Error: No permissions
       </div>
       <div
-        class="MuiBox-root css-19midj6"
+        class="MuiBox-root css-0"
+      />
+      <div
+        class="MuiBox-root css-qmuoz0"
       >
-        <p
-          class="MuiTypography-root MuiTypography-body1 MuiTypography-alignCenter css-9ldkza-MuiTypography-root"
+        <div
+          class="MuiBox-root css-19midj6"
         >
-          Error: No permissions
-        </p>
+          <p
+            class="MuiTypography-root MuiTypography-body1 MuiTypography-alignCenter css-9ldkza-MuiTypography-root"
+          >
+            Error: No permissions
+          </p>
+        </div>
       </div>
     </div>
   </div>

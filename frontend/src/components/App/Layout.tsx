@@ -335,6 +335,13 @@ export default function Layout({}: LayoutProps) {
             <Sidebar />
             <Main
               id="main"
+              onScroll={event => {
+                const main = event.currentTarget;
+                const scrollLeft = `${main.scrollLeft}px`;
+                if (main.style.getPropertyValue('--headlamp-main-scroll-left') !== scrollLeft) {
+                  main.style.setProperty('--headlamp-main-scroll-left', scrollLeft);
+                }
+              }}
               sx={{
                 overflow: 'auto',
                 position: 'relative',
@@ -347,9 +354,13 @@ export default function Layout({}: LayoutProps) {
               {clustersNotInURL.slice(0, MAXIMUM_NUM_ALERTS).map(clusterName => (
                 <ClusterNotFoundPopup key={clusterName} cluster={clusterName} />
               ))}
-              <Box sx={{ height: '100%' }}>
+              <Box sx={{ height: '100%', minHeight: 'max-content' }}>
                 <Div />
-                <Container {...containerProps} sx={{ height: '100%' }}>
+                <Container
+                  {...containerProps}
+                  data-navigation-container
+                  sx={{ height: '100%', minHeight: 'max-content' }}
+                >
                   <NavigationTabs />
                   {/* The key only derives from the URL, never from cluster
                       configuration, so config arriving does not remount routes. */}

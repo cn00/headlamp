@@ -226,17 +226,19 @@ describe('ClusterTable tags', () => {
     async tagFilter => {
       vi.stubGlobal(
         'ResizeObserver',
-        vi
-          .fn()
-          .mockImplementation(function (
-            callback: (entries: { contentRect: { width: number } }[]) => void
-          ) {
-            return {
-              observe: () => callback([{ contentRect: { width: 650 } }]),
-              unobserve: vi.fn(),
-              disconnect: vi.fn(),
-            };
-          })
+        vi.fn().mockImplementation(function (callback: ResizeObserverCallback) {
+          return {
+            observe: (target: Element) =>
+              queueMicrotask(() =>
+                callback(
+                  [{ target, contentRect: { width: 650 } } as ResizeObserverEntry],
+                  {} as ResizeObserver
+                )
+              ),
+            unobserve: vi.fn(),
+            disconnect: vi.fn(),
+          };
+        })
       );
       setTags(TAGS);
       localStorage.setItem(
@@ -427,24 +429,20 @@ describe('ClusterTable tags', () => {
     expect(screen.getByRole('button', { name: 'View Clusters', hidden: true })).not.toBeVisible();
   });
 
-  it('does not carry selected clusters on other pages into the View Clusters action', async () => {
+  it('keeps selected clusters in the View Clusters action without pagination', async () => {
     const clusters = Array.from({ length: 22 }, (_, index) => ({
       ...CLUSTERS[0],
       name: `cluster-${String(index).padStart(2, '0')}`,
       meta_data: { ...CLUSTERS[0].meta_data },
     }));
-    localStorage.setItem('tables_rows_per_page', '15');
     renderTable(clusters);
     fireEvent.click(within(clusterRow('cluster-00')).getByRole('checkbox'));
     expect(screen.getByRole('button', { name: 'View Clusters' })).toBeVisible();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
-    expect(screen.getByRole('button', { name: 'View Clusters', hidden: true })).not.toBeVisible();
-
-    fireEvent.click(within(clusterRow('cluster-15')).getByRole('checkbox'));
+    expect(screen.queryByRole('button', { name: 'Go to next page' })).not.toBeInTheDocument();
+    fireEvent.click(within(clusterRow('cluster-01')).getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'View Clusters' }));
-    await waitFor(() => expect(locationPaths.at(-1)).toContain('cluster-15'));
-    expect(locationPaths.at(-1)).not.toContain('cluster-00');
+    await waitFor(() => expect(locationPaths.at(-1)).toContain('cluster-01'));
+    expect(locationPaths.at(-1)).toContain('cluster-00');
   });
 
   it('excludes selected rows that become ineligible from the action', async () => {
@@ -624,7 +622,7 @@ describe('ClusterTable tags', () => {
       </ThemeProvider>
     );
     const selectAll = () =>
-      within(screen.getAllByRole('columnheader')[0]).getByRole('checkbox') as HTMLInputElement;
+      within(screen.getAllByRole('columnheader')[1]).getByRole('checkbox') as HTMLInputElement;
 
     fireEvent.click(within(clusterRow('aks-prod')).getByRole('checkbox'));
     expect(selectAll()).toBeChecked();

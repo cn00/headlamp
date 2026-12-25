@@ -70,6 +70,23 @@ if (typeof ResizeObserver === 'undefined' && typeof require !== 'undefined') {
   (global as any).ResizeObserver = require('resize-observer-polyfill');
 }
 
+// jsdom does not calculate layout, so virtual tables need a representative viewport and row size.
+const originalBoundingRect = HTMLElement.prototype.getBoundingClientRect;
+HTMLElement.prototype.getBoundingClientRect = function () {
+  const rect = originalBoundingRect.call(this);
+  if (rect.height === 0 && this.hasAttribute('data-virtual-table-scroll')) {
+    return new DOMRect(rect.x, rect.y, 800, 400);
+  }
+  if (
+    rect.height === 0 &&
+    this.matches('td[data-index]') &&
+    this.closest('[data-virtual-table-scroll]')
+  ) {
+    return new DOMRect(rect.x, rect.y, 48, 44);
+  }
+  return rect;
+};
+
 globalThis.Worker = class {
   postMessage() {}
 } as any;

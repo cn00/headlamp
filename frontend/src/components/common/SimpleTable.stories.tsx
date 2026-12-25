@@ -36,7 +36,7 @@ function TestSimpleTable(props: SimpleTableProps) {
   if (!!props.reflectInURL) {
     return (
       <Box>
-        <Typography>Test changing the page and rows per page.</Typography>
+        <Typography>Legacy pagination URL parameters do not limit the rows shown.</Typography>
         <Typography>
           <b>Current URL search:</b> {`${location.search || ''}`}
         </Typography>

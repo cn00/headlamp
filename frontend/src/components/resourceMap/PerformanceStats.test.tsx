@@ -28,6 +28,27 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+vi.mock('../common/Table/useTableVirtualizer', async importOriginal => ({
+  ...(await importOriginal<typeof import('../common/Table/useTableVirtualizer')>()),
+  useTableVirtualizer: (count: number) => ({
+    maxHeight: 400,
+    headerHeight: 0,
+    navigationHeight: 0,
+    virtualizer: {
+      getVirtualItems: () =>
+        Array.from({ length: count }, (_, index) => ({
+          index,
+          key: index,
+          start: index * 44,
+          end: (index + 1) * 44,
+        })),
+      getTotalSize: () => count * 44,
+      measureElement: vi.fn(),
+      measure: vi.fn(),
+    },
+  }),
+}));
+
 describe('PerformanceStats subscriptions', () => {
   beforeEach(() => {
     clearPerformanceMetrics();
@@ -44,9 +65,9 @@ describe('PerformanceStats subscriptions', () => {
   it('updates a mounted panel when a metric is added', () => {
     render(<PerformanceStats visible />);
 
-    expect(
-      screen.getByText('No performance data available. Interact with the graph to see metrics.')
-    ).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: '' })).toHaveTextContent(
+      'No performance data available. Interact with the graph to see metrics.'
+    );
 
     act(() => {
       addPerformanceMetric({ operation: 'filterGraph', duration: 12, timestamp: 1 });

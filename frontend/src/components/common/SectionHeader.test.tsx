@@ -124,6 +124,21 @@ describe('SectionHeader', () => {
   });
 
   describe('Title Side Actions (titleSideActions)', () => {
+    it('can place title actions with the right-aligned actions', () => {
+      renderSectionHeader({
+        title: 'Pods',
+        titleSideActions: [<Button key="create">Create</Button>],
+        actions: [<Button key="other">Other</Button>],
+        titleSideActionsOnRight: true,
+      });
+
+      const heading = screen.getByRole('heading', { name: 'Pods' });
+      const create = screen.getByRole('button', { name: 'Create' });
+      const other = screen.getByRole('button', { name: 'Other' });
+      expect(heading.closest('.MuiGrid-item')).not.toContainElement(create);
+      expect(create.closest('.MuiGrid-container')).toContainElement(other);
+    });
+
     it('renders titleSideActions next to the title in the flex container', () => {
       renderSectionHeader({
         title: 'Namespaces',

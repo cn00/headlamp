@@ -37,16 +37,43 @@
         No data to be shown.
       </div>
       <div
-        class="MuiPaper-root MuiPaper-outlined MuiPaper-rounded css-1guobrs-MuiPaper-root"
+        class="MuiBox-root css-0"
+      />
+      <div
+        class="MuiBox-root css-qmuoz0"
       >
         <div
-          class="MuiBox-root css-19midj6"
+          class="MuiPaper-root MuiPaper-outlined MuiPaper-rounded css-1guobrs-MuiPaper-root"
         >
-          <p
-            class="MuiTypography-root MuiTypography-body1 MuiTypography-alignCenter css-18lkse1-MuiTypography-root"
+          <div
+            class="MuiBox-root css-19midj6"
           >
-            No data to be shown.
-          </p>
+            <p
+              class="MuiTypography-root MuiTypography-body1 MuiTypography-alignCenter css-18lkse1-MuiTypography-root"
+            >
+              No data to be shown.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div
+        class="MuiBox-root css-1lyyxoj"
+      >
+        <div
+          class="MuiBox-root css-0"
+        />
+        <div
+          class="MuiBox-root css-70qvj9"
+        >
+          <output
+            aria-label="Count"
+            class="MuiTypography-root MuiTypography-caption css-70yeff-MuiTypography-root"
+          >
+            Count
+            :
+             
+            0
+          </output>
         </div>
       </div>
     </div>

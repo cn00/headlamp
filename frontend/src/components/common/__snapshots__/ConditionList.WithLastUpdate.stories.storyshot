@@ -7,166 +7,211 @@
       role="status"
     />
     <div
-      class="MuiPaper-root MuiPaper-outlined MuiPaper-rounded MuiTableContainer-root css-3v2uip-MuiPaper-root-MuiTableContainer-root"
-      tabindex="0"
+      class="MuiPaper-root MuiPaper-outlined MuiPaper-rounded css-1guobrs-MuiPaper-root"
     >
-      <table
-        class="MuiTable-root css-1f5u0uu-MuiTable-root"
+      <div
+        class="MuiTableContainer-root css-12over-MuiTableContainer-root"
       >
-        <thead
-          class="MuiTableHead-root css-15wwp11-MuiTableHead-root"
+        <table
+          aria-rowcount="4"
+          class="MuiTable-root css-1mah4cn-MuiTable-root"
+          tabindex="0"
         >
-          <tr
-            class="MuiTableRow-root MuiTableRow-head css-13jktim-MuiTableRow-root"
+          <thead
+            class="MuiTableHead-root css-15wwp11-MuiTableHead-root"
           >
-            <th
-              class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-l4jzay-MuiTableCell-root"
-              scope="col"
+            <tr
+              class="MuiTableRow-root MuiTableRow-head css-13jktim-MuiTableRow-root"
             >
-              Condition
-            </th>
-            <th
-              class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-l4jzay-MuiTableCell-root"
-              scope="col"
+              <th
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-1e49d97-MuiTableCell-root"
+                scope="col"
+              >
+                #
+              </th>
+              <th
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-l4jzay-MuiTableCell-root"
+                scope="col"
+              >
+                Condition
+              </th>
+              <th
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-l4jzay-MuiTableCell-root"
+                scope="col"
+              >
+                Status
+              </th>
+              <th
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-l4jzay-MuiTableCell-root"
+                scope="col"
+              >
+                Last Transition
+              </th>
+              <th
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-l4jzay-MuiTableCell-root"
+                scope="col"
+              >
+                Last Update
+              </th>
+              <th
+                class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-l4jzay-MuiTableCell-root"
+                scope="col"
+              >
+                Reason
+              </th>
+            </tr>
+          </thead>
+          <tbody
+            class="MuiTableBody-root css-apqrd9-MuiTableBody-root"
+          >
+            <tr
+              aria-rowindex="2"
+              class="MuiTableRow-root css-13jktim-MuiTableRow-root"
             >
-              Status
-            </th>
-            <th
-              class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-l4jzay-MuiTableCell-root"
-              scope="col"
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+                data-index="0"
+              >
+                1
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                <span
+                  class="MuiTypography-root MuiTypography-body1 css-1aajmzw-MuiTypography-root"
+                >
+                  Ready
+                </span>
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                True
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                -
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                -
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                <p
+                  aria-label="Pod is ready"
+                  class="MuiTypography-root MuiTypography-body1 css-1t59wre-MuiTypography-root"
+                  data-mui-internal-clone-element="true"
+                >
+                  PodReady
+                </p>
+              </td>
+            </tr>
+            <tr
+              aria-rowindex="3"
+              class="MuiTableRow-root css-13jktim-MuiTableRow-root"
             >
-              Last Transition
-            </th>
-            <th
-              class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-l4jzay-MuiTableCell-root"
-              scope="col"
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+                data-index="1"
+              >
+                2
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                <span
+                  class="MuiTypography-root MuiTypography-body1 css-1ge3384-MuiTypography-root"
+                >
+                  PodScheduled
+                </span>
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                False
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                -
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                -
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                <p
+                  aria-label="No nodes available"
+                  class="MuiTypography-root MuiTypography-body1 css-1t59wre-MuiTypography-root"
+                  data-mui-internal-clone-element="true"
+                >
+                  Unschedulable
+                </p>
+              </td>
+            </tr>
+            <tr
+              aria-rowindex="4"
+              class="MuiTableRow-root css-13jktim-MuiTableRow-root"
             >
-              Last Update
-            </th>
-            <th
-              class="MuiTableCell-root MuiTableCell-head MuiTableCell-sizeSmall css-l4jzay-MuiTableCell-root"
-              scope="col"
-            >
-              Reason
-            </th>
-          </tr>
-        </thead>
-        <tbody
-          class="MuiTableBody-root css-apqrd9-MuiTableBody-root"
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+                data-index="2"
+              >
+                3
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                <span
+                  class="MuiTypography-root MuiTypography-body1 css-j24kpb-MuiTypography-root"
+                >
+                  Initialized
+                </span>
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                Unknown
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                -
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                -
+              </td>
+              <td
+                class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
+              >
+                -
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div
+        class="MuiBox-root css-jomnwy"
+      >
+        <output
+          aria-label="Count"
+          class="MuiTypography-root MuiTypography-caption css-70yeff-MuiTypography-root"
         >
-          <tr
-            class="MuiTableRow-root css-13jktim-MuiTableRow-root"
-          >
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              <span
-                class="MuiTypography-root MuiTypography-body1 css-1aajmzw-MuiTypography-root"
-              >
-                Ready
-              </span>
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              True
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              -
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              -
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              <p
-                aria-label="Pod is ready"
-                class="MuiTypography-root MuiTypography-body1 css-1t59wre-MuiTypography-root"
-                data-mui-internal-clone-element="true"
-              >
-                PodReady
-              </p>
-            </td>
-          </tr>
-          <tr
-            class="MuiTableRow-root css-13jktim-MuiTableRow-root"
-          >
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              <span
-                class="MuiTypography-root MuiTypography-body1 css-1ge3384-MuiTypography-root"
-              >
-                PodScheduled
-              </span>
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              False
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              -
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              -
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              <p
-                aria-label="No nodes available"
-                class="MuiTypography-root MuiTypography-body1 css-1t59wre-MuiTypography-root"
-                data-mui-internal-clone-element="true"
-              >
-                Unschedulable
-              </p>
-            </td>
-          </tr>
-          <tr
-            class="MuiTableRow-root css-13jktim-MuiTableRow-root"
-          >
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              <span
-                class="MuiTypography-root MuiTypography-body1 css-j24kpb-MuiTypography-root"
-              >
-                Initialized
-              </span>
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              Unknown
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              -
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              -
-            </td>
-            <td
-              class="MuiTableCell-root MuiTableCell-body MuiTableCell-sizeSmall css-oh2q4q-MuiTableCell-root"
-            >
-              -
-            </td>
-          </tr>
-        </tbody>
-      </table>
+          Count
+          :
+           
+          3
+        </output>
+      </div>
     </div>
   </div>
 </body>

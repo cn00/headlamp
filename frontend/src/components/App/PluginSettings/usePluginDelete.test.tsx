@@ -122,17 +122,24 @@ async function setup() {
 }
 
 describe('usePluginDelete with real cluster actions and notifications', () => {
+  let originalDesktopApi: Window['desktopApi'] | undefined;
   beforeEach(() => {
     vi.useFakeTimers();
     vi.mocked(deletePlugin).mockReset();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Electron');
+    originalDesktopApi = window.desktopApi;
+    window.desktopApi = { platform: 'darwin' };
   });
   afterEach(() => {
     cleanup();
     vi.clearAllTimers();
     vi.useRealTimers();
     vi.restoreAllMocks();
+    if (originalDesktopApi === undefined) {
+      delete (window as Partial<Window>).desktopApi;
+    } else {
+      window.desktopApi = originalDesktopApi;
+    }
   });
 
   it('resolves successful deletion and delays navigation and reload', async () => {

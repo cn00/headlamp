@@ -20,15 +20,10 @@ import Chip from '@mui/material/Chip';
 import Collapse from '@mui/material/Collapse';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
-import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
-import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import SimpleTable from '../common/SimpleTable';
 
 export interface PerformanceMetric {
   operation: string;
@@ -211,38 +206,38 @@ export function PerformanceStats({ visible = false, onToggle }: PerformanceStats
               <Typography variant="subtitle2" gutterBottom>
                 {t('Summary (last {{count}} operations)', { count: metrics.length })}
               </Typography>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>{t('Operation')}</TableCell>
-                      <TableCell align="right">{t('Avg')}</TableCell>
-                      <TableCell align="right">{t('Min')}</TableCell>
-                      <TableCell align="right">{t('Max')}</TableCell>
-                      <TableCell align="right">{t('Count')}</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {Object.entries(summary).map(([operation, stats]) => (
-                      <TableRow key={operation}>
-                        <TableCell component="th" scope="row">
-                          {operation}
-                        </TableCell>
-                        <TableCell align="right">
-                          <Chip
-                            label={`${stats.avg.toFixed(1)}ms`}
-                            size="small"
-                            color={getPerformanceColor(stats.avg, operation)}
-                          />
-                        </TableCell>
-                        <TableCell align="right">{stats.min.toFixed(1)}ms</TableCell>
-                        <TableCell align="right">{stats.max.toFixed(1)}ms</TableCell>
-                        <TableCell align="right">{stats.count}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+              <SimpleTable
+                data={Object.entries(summary).map(([operation, stats]) => ({
+                  operation,
+                  ...stats,
+                }))}
+                sx={{ maxHeight: 'calc(80vh - 160px)' }}
+                columns={[
+                  { label: t('Operation'), datum: 'operation' },
+                  {
+                    label: t('Avg'),
+                    cellProps: { align: 'right' },
+                    getter: row => (
+                      <Chip
+                        label={`${row.avg.toFixed(1)}ms`}
+                        size="small"
+                        color={getPerformanceColor(row.avg, row.operation)}
+                      />
+                    ),
+                  },
+                  {
+                    label: t('Min'),
+                    cellProps: { align: 'right' },
+                    getter: row => `${row.min.toFixed(1)}ms`,
+                  },
+                  {
+                    label: t('Max'),
+                    cellProps: { align: 'right' },
+                    getter: row => `${row.max.toFixed(1)}ms`,
+                  },
+                  { label: t('Count'), cellProps: { align: 'right' }, datum: 'count' },
+                ]}
+              />
             </Box>
           )}
 
@@ -259,54 +254,43 @@ export function PerformanceStats({ visible = false, onToggle }: PerformanceStats
                 icon={<Icon icon="mdi:delete" />}
               />
             </Box>
-            <TableContainer>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>{t('Time')}</TableCell>
-                    <TableCell>{t('Operation')}</TableCell>
-                    <TableCell align="right">{t('Duration')}</TableCell>
-                    <TableCell>{t('Details')}</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {metrics.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={4} align="center">
-                        <Typography variant="body2" color="text.secondary">
-                          {t(
-                            'No performance data available. Interact with the graph to see metrics.'
-                          )}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    metrics.map((metric, index) => (
-                      <TableRow key={`${metric.timestamp}-${index}`}>
-                        <TableCell>{new Date(metric.timestamp).toLocaleTimeString()}</TableCell>
-                        <TableCell>{metric.operation}</TableCell>
-                        <TableCell align="right">
-                          <Chip
-                            label={`${metric.duration.toFixed(1)}ms`}
-                            size="small"
-                            color={getPerformanceColor(metric.duration, metric.operation)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          {metric.details && (
-                            <Typography variant="caption" sx={{ fontSize: '0.7rem' }}>
-                              {Object.entries(metric.details)
-                                .map(([key, value]) => `${key}: ${value}`)
-                                .join(', ')}
-                            </Typography>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <SimpleTable
+              data={metrics}
+              sx={{ maxHeight: 'calc(80vh - 160px)' }}
+              emptyMessage={t(
+                'No performance data available. Interact with the graph to see metrics.'
+              )}
+              columns={[
+                {
+                  label: t('Time'),
+                  getter: (metric: PerformanceMetric) =>
+                    new Date(metric.timestamp).toLocaleTimeString(),
+                },
+                { label: t('Operation'), datum: 'operation' },
+                {
+                  label: t('Duration'),
+                  cellProps: { align: 'right' },
+                  getter: (metric: PerformanceMetric) => (
+                    <Chip
+                      label={`${metric.duration.toFixed(1)}ms`}
+                      size="small"
+                      color={getPerformanceColor(metric.duration, metric.operation)}
+                    />
+                  ),
+                },
+                {
+                  label: t('Details'),
+                  getter: (metric: PerformanceMetric) =>
+                    metric.details && (
+                      <Typography variant="caption" sx={{ fontSize: '0.7rem' }}>
+                        {Object.entries(metric.details)
+                          .map(([key, value]) => `${key}: ${value}`)
+                          .join(', ')}
+                      </Typography>
+                    ),
+                },
+              ]}
+            />
           </Box>
         </Box>
       </Collapse>

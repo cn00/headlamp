@@ -19,7 +19,7 @@ Kubernetes ConfigMap or Secret settings.
 ```json
 {
   "defaults": {
-    "tableRowsPerPageOptions": [20, 50, 100],
+    "timezone": "UTC",
     "plugins": {
       "example-plugin": {
         "endpoint": {
@@ -31,6 +31,11 @@ Kubernetes ConfigMap or Secret settings.
   }
 }
 ```
+
+Built-in tables use scrolling instead of pagination. The legacy
+`tableRowsPerPageOptions` setting is retained for compatibility but no longer
+changes built-in tables. Existing table links containing `p` or `perPage`
+parameters show all available rows; table filters in URLs continue to work.
 
 `$display` may be `normal` (the default), `disabled`, or `hidden`. Disabled and
 hidden values ignore a user's local override. These modes control the UI; they

@@ -292,7 +292,7 @@ describe('ConditionList', () => {
 
       renderConditionList(conditions, true);
 
-      const cells = screen.getAllByRole('cell');
+      const cells = screen.getAllByRole('cell').filter(cell => !cell.hasAttribute('data-index'));
       // Cell 0: Condition (Ready)
       // Cell 1: Status (True)
       // Cell 2: Last Transition (DateLabel)
@@ -323,7 +323,7 @@ describe('ConditionList', () => {
 
       renderConditionList(conditions, true);
 
-      const cells = screen.getAllByRole('cell');
+      const cells = screen.getAllByRole('cell').filter(cell => !cell.hasAttribute('data-index'));
       // Last Transition cell should render '-'
       expect(cells[2].textContent).toBe('-');
       // Last Update cell should render '-'
@@ -342,7 +342,7 @@ describe('ConditionList', () => {
 
       renderConditionList(conditions, true);
 
-      const cells = screen.getAllByRole('cell');
+      const cells = screen.getAllByRole('cell').filter(cell => !cell.hasAttribute('data-index'));
       expect(cells[2].querySelector('p')).toHaveAttribute('aria-label', '1970-01-01T00:00:00.000Z');
       expect(cells[3].querySelector('p')).toHaveAttribute('aria-label', '1970-01-01T00:00:00.000Z');
     });
@@ -386,10 +386,14 @@ describe('ConditionList', () => {
 
       const rows = screen.getAllByRole('row');
       // Row 0 is header; verify the Reason cell (column 3) in each data row displays '-'
-      const row1Cells = within(rows[1]).getAllByRole('cell');
+      const row1Cells = within(rows[1])
+        .getAllByRole('cell')
+        .filter(cell => !cell.hasAttribute('data-index'));
       expect(row1Cells[3].textContent).toBe('-');
 
-      const row2Cells = within(rows[2]).getAllByRole('cell');
+      const row2Cells = within(rows[2])
+        .getAllByRole('cell')
+        .filter(cell => !cell.hasAttribute('data-index'));
       expect(row2Cells[3].textContent).toBe('-');
     });
 
@@ -414,7 +418,9 @@ describe('ConditionList', () => {
       const expectedTypes = ['PodScheduled', 'Initialized', 'ContainersReady', 'Ready'];
       expectedTypes.forEach((type, index) => {
         const dataRow = rows[index + 1];
-        const cells = within(dataRow).getAllByRole('cell');
+        const cells = within(dataRow)
+          .getAllByRole('cell')
+          .filter(cell => !cell.hasAttribute('data-index'));
         expect(cells[0].textContent).toBe(type);
       });
     });

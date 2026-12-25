@@ -42,7 +42,7 @@ function TestSimpleTable(props: TableProps<any>) {
   if (!!props.reflectInURL) {
     return (
       <Box>
-        <Typography>Test changing the page and rows per page.</Typography>
+        <Typography>Legacy pagination URL parameters do not limit the rows shown.</Typography>
         <Typography>
           <b>Current URL search:</b> {`${location.search || ''}`}
         </Typography>
@@ -112,6 +112,21 @@ const fixtureData = {
     },
   ],
   defaultSortingColumn: 1,
+};
+
+export const VirtualizedVariableHeight = Template.bind({});
+VirtualizedVariableHeight.args = {
+  columns: [
+    { header: 'Name', accessorKey: 'name' },
+    { header: 'Description', accessorKey: 'description' },
+  ],
+  data: Array.from({ length: 1000 }, (_, index) => ({
+    name: `Virtual row ${index + 1}`,
+    description:
+      index % 2 === 0
+        ? 'A short description.'
+        : 'A longer description that wraps across multiple lines. '.repeat(8),
+  })),
 };
 
 export const Getter = Template.bind({});

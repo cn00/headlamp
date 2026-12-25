@@ -33,6 +33,28 @@ vi.mock('./lib/k8s/api/v1/clusterRequests', async () => {
   };
 });
 
+// jsdom has no layout; exercise a deterministic initial viewport in snapshots.
+vi.mock('./components/common/Table/useTableVirtualizer', async importOriginal => ({
+  ...(await importOriginal<typeof import('./components/common/Table/useTableVirtualizer')>()),
+  useTableVirtualizer: (count: number) => ({
+    maxHeight: 400,
+    headerHeight: 0,
+    navigationHeight: 0,
+    virtualizer: {
+      getVirtualItems: () =>
+        Array.from({ length: Math.min(count, 15) }, (_, index) => ({
+          index,
+          key: index,
+          start: index * 44,
+          end: (index + 1) * 44,
+        })),
+      getTotalSize: () => count * 44,
+      measureElement: vi.fn(),
+      measure: vi.fn(),
+    },
+  }),
+}));
+
 const annotations = setProjectAnnotations([previewAnnotations, { testingLibraryRender }]);
 beforeAll(annotations.beforeAll!);
 

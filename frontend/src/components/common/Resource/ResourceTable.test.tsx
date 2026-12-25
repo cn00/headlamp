@@ -309,6 +309,8 @@ describe('ResourceTable Column Visibility', () => {
     expect(useList).toHaveBeenCalledWith(expect.objectContaining({ clusters: [] }));
     expect(lastTablePropsHolder.current.loading).toBe(false);
     expect(lastTablePropsHolder.current.data).toEqual([]);
+    expect(lastTablePropsHolder.current.hasCompleteSnapshot).toBe(true);
+    expect(lastTablePropsHolder.current.hasMore).toBe(false);
   });
 
   it('settles when asked to list from no cluster instead of updating again', () => {

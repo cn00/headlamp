@@ -51,6 +51,25 @@ vi.mock('../../App/Settings/hook', () => ({ useSettings: () => [10] }));
 vi.mock('../../resourceMap/useQueryParamsState', () => ({
   useQueryParamsState: (_key: string, initialValue: unknown) => [initialValue, vi.fn()],
 }));
+vi.mock('./useTableVirtualizer', async importOriginal => ({
+  ...(await importOriginal<typeof import('./useTableVirtualizer')>()),
+  useTableVirtualizer: (count: number) => ({
+    maxHeight: 400,
+    headerHeight: 0,
+    navigationHeight: 0,
+    virtualizer: {
+      getVirtualItems: () =>
+        Array.from({ length: Math.min(count, 15) }, (_, index) => ({
+          index,
+          key: index,
+          start: index * 44,
+          end: (index + 1) * 44,
+        })),
+      getTotalSize: () => count * 44,
+      measureElement: vi.fn(),
+    },
+  }),
+}));
 
 const theme = createMuiTheme({ base: 'light', name: 'light' });
 
@@ -165,7 +184,10 @@ describe('Table select filter options with real MRT', { timeout: 30_000 }, () =>
 
     // MRT debounces filter updates, so wait for the rows to settle.
     await waitFor(() => {
-      const cells = screen.getAllByRole('cell').map(cell => cell.textContent);
+      const cells = screen
+        .getAllByRole('cell')
+        .filter(cell => !cell.hasAttribute('data-index'))
+        .map(cell => cell.textContent);
       expect(cells.length).toBeGreaterThan(0);
       expect(cells.every(text => text === 'Completed')).toBe(true);
     });
@@ -384,7 +406,7 @@ describe('Table select filter options with real MRT', { timeout: 30_000 }, () =>
     // while the filter row is hidden. Only the visible page's cells may have
     // resolved the accessor at this point, not the full 501-row data set.
     const callsWhileHidden = accessorFn.mock.calls.length;
-    expect(callsWhileHidden).toBeLessThanOrEqual(10);
+    expect(callsWhileHidden).toBeLessThanOrEqual(15);
 
     fireEvent.click(screen.getByRole('button', { name: /filter/i }));
 

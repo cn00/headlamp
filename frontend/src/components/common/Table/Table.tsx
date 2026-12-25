@@ -26,7 +26,6 @@ import Typography from '@mui/material/Typography';
 import { alpha, styled } from '@mui/system';
 import { visuallyHidden } from '@mui/utils';
 import {
-  MRT_BottomToolbar,
   MRT_Cell,
   MRT_Column,
   MRT_ColumnDef as MaterialTableColumn,
@@ -45,17 +44,15 @@ import {
   useMaterialReactTable,
   useMRT_Rows,
 } from 'material-react-table';
-import { memo, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getTablesRowsPerPage, setTablesRowsPerPage } from '../../../helpers/tablesRowsPerPage';
 import { useShortcut } from '../../../lib/useShortcut';
-import { useURLState } from '../../../lib/util';
-import { useSettings } from '../../App/Settings/hook';
 import { useQueryParamsState } from '../../resourceMap/useQueryParamsState';
 import Empty from '../EmptyContent';
 import Loader from '../Loader';
 import { ColumnVisibilityButton } from './ColumnVisibilityButton';
 import { getTableLocalization } from './tableLocalization';
+import { getRowNumberColumnWidth, useTableVirtualizer } from './useTableVirtualizer';
 
 /**
  * Column definition
@@ -101,8 +98,18 @@ export type TableProps<RowItem extends Record<string, any>> = Omit<
    * Message to show when the table is empty
    */
   emptyMessage?: ReactNode;
-  /** Collapse the bottom toolbar when it has no pagination, status, or actions. */
+  /** @deprecated Built-in tables no longer display a pagination toolbar. */
   hideEmptyBottomToolbar?: boolean;
+  /** Keep top-level list controls visible while the page scrolls. */
+  stickyPageHeader?: boolean;
+  /** Whether further server-side results can be loaded. */
+  hasMore?: boolean;
+  /** Whether the current data includes the complete server-side result. */
+  hasCompleteSnapshot?: boolean;
+  /** Load the next server-side result batch. */
+  onLoadMore?: () => Promise<void>;
+  /** Estimated number of server-side rows not yet loaded. */
+  remainingItemCount?: number;
   /**
    * Optional quick-action controls rendered below {@link emptyMessage} when
    * the table has no data. Not shown for the "no filter results" case, which
@@ -113,20 +120,14 @@ export type TableProps<RowItem extends Record<string, any>> = Omit<
    * Error message to show instead of the table
    */
   errorMessage?: ReactNode;
-  /** Whether to reflect the page/perPage properties in the URL.
-   * If assigned to a string, it will be the prefix for the page/perPage parameters.
-   * If true or '', it'll reflect the parameters without a prefix.
-   * By default, no parameters are reflected in the URL. */
+  /** Reflect the filter in the URL, optionally using the given prefix. */
   reflectInURL?: string | boolean;
   /**
-   * Initial page to show in the table
-   * Important: page is 1-indexed!
-   * @default 1
+   * @deprecated Built-in tables no longer paginate.
    */
   initialPage?: number;
   /**
-   * List of options for the rows per page selector
-   * @example [15, 25, 50, 100]
+   * @deprecated Built-in tables no longer paginate.
    */
   rowsPerPage?: number[];
   /**
@@ -142,34 +143,6 @@ export type TableProps<RowItem extends Record<string, any>> = Omit<
   /** Additional controls beside the standard search and filter buttons. */
   renderAdditionalToolbarActions?: (props: { table: MRT_TableInstance<RowItem> }) => ReactNode;
 };
-
-// Use a zero-indexed "useURLState" hook, so pages are shown in the URL as 1-indexed
-// but internally are 0-indexed.
-function usePageURLState(
-  key: string,
-  prefix: string,
-  initialPage: number
-): ReturnType<typeof useURLState> {
-  const [page, setPage] = useURLState(key, { defaultValue: initialPage + 1, prefix });
-  const [zeroIndexPage, setZeroIndexPage] = useState(page - 1);
-
-  useEffect(() => {
-    setZeroIndexPage((zeroIndexPage: number) => {
-      if (page - 1 !== zeroIndexPage) {
-        return page - 1;
-      }
-
-      return zeroIndexPage;
-    });
-  }, [page]);
-
-  useEffect(() => {
-    setPage(zeroIndexPage + 1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zeroIndexPage]);
-
-  return [zeroIndexPage, setZeroIndexPage];
-}
 
 const StyledHeadRow = styled('tr')(({ theme }) => ({
   display: 'contents',
@@ -481,17 +454,25 @@ export default function Table<RowItem extends Record<string, any>>({
   emptyMessage,
   emptyActions,
   reflectInURL,
-  initialPage = 1,
-  rowsPerPage,
+  initialPage: _initialPage,
+  rowsPerPage: _rowsPerPage,
   filterFunction,
   errorMessage,
   loading,
   hideEmptyBottomToolbar = false,
+  stickyPageHeader = false,
+  hasMore,
+  hasCompleteSnapshot,
+  onLoadMore,
+  remainingItemCount,
   ...tableProps
 }: TableProps<RowItem>) {
+  // Legacy pagination props remain accepted but no longer affect the table.
+  void _initialPage;
+  void _rowsPerPage;
+  void hideEmptyBottomToolbar;
   const shouldReflectInURL = reflectInURL !== undefined && reflectInURL !== false;
   const prefix = reflectInURL === true ? '' : reflectInURL || '';
-  const [page, setPage] = usePageURLState(shouldReflectInURL ? 'p' : '', prefix, initialPage);
   const filterKey = prefix ? `${prefix}filter` : 'filter';
   const [globalFilterState, setGlobalFilterState] = useState<string | undefined>(
     tableProps.initialState?.globalFilter
@@ -509,25 +490,19 @@ export default function Table<RowItem extends Record<string, any>>({
     ? [globalFilterQueryParam, setGlobalFilterQueryParam]
     : [globalFilterState, setGlobalFilterState];
 
-  const storeRowsPerPageOptions = useSettings('tableRowsPerPageOptions');
-  const rowsPerPageOptions = rowsPerPage || storeRowsPerPageOptions;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const defaultRowsPerPage = getTablesRowsPerPage(rowsPerPageOptions[0]);
-  const [pageSize, setPageSize] = useURLState(shouldReflectInURL ? 'perPage' : '', {
-    defaultValue: defaultRowsPerPage,
-    prefix,
-  });
-
   const { t, i18n } = useTranslation();
   const theme = useTheme();
 
   // State for shift+click range selection
-  const [lastSelectedRowIndex, setLastSelectedRowIndex] = useState<number | null>(null);
+  const [lastSelectedRowId, setLastSelectedRowId] = useState<string | null>(null);
 
   // Measure the available width so we can hide columns that don't fit instead of
   // crushing them or falling back to a horizontal scrollbar (kubernetes-sigs/headlamp#1232).
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const containerWidth = useContainerWidth(tableContainerRef);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLTableCellElement>(null);
 
   const [initialColumnVisibility] = useState<MRT_VisibilityState>(
     tableProps.initialState?.columnVisibility ?? {}
@@ -565,16 +540,22 @@ export default function Table<RowItem extends Record<string, any>>({
     if (!filterFunction) return tableProps.data ?? [];
     return (tableProps.data ?? []).filter(it => filterFunction(it));
   }, [tableProps.data, filterFunction]);
+  const rowNumberWidth = getRowNumberColumnWidth(
+    (tableProps.data?.length ?? 0) + (remainingItemCount ?? 0)
+  );
+  const unmanagedPagination =
+    ((!!tableProps.manualPagination || !!hasMore) && !onLoadMore) ||
+    (!!tableProps.manualPagination && hasMore === undefined && hasCompleteSnapshot !== true);
+  const completeSnapshot = hasCompleteSnapshot ?? !tableProps.manualPagination;
+  const incomplete = !!hasMore || !completeSnapshot || unmanagedPagination;
 
-  const paginationSelectProps = import.meta.env.UNDER_TEST
-    ? {
-        inputProps: {
-          SelectDisplayProps: {
-            'aria-controls': 'test-id',
-          },
-        },
-      }
-    : undefined;
+  useEffect(() => {
+    if (unmanagedPagination) {
+      console.error(
+        'A manually paginated table must supply hasMore, onLoadMore, and accumulated rows.'
+      );
+    }
+  }, [unmanagedPagination]);
 
   const columnOrder = useMemo(() => {
     const ids: string[] = tableProps.columns.map((it, i) => it.id ?? String(i));
@@ -615,7 +596,7 @@ export default function Table<RowItem extends Record<string, any>>({
       return explicitColumnVisibility[id] ?? baseColumnVisibility[id] !== false;
     });
 
-    let reserved = 0;
+    let reserved = rowNumberWidth;
     if (tableProps.enableRowSelection) {
       reserved += 44; // selection checkbox column
     }
@@ -659,6 +640,7 @@ export default function Table<RowItem extends Record<string, any>>({
     tableProps.enableRowSelection,
     tableProps.enableRowActions,
     explicitColumnVisibility,
+    rowNumberWidth,
   ]);
 
   // An explicit choice outranks the responsive layout, so `explicitColumnVisibility`
@@ -774,7 +756,8 @@ export default function Table<RowItem extends Record<string, any>>({
         }),
       };
     },
-    enablePagination: tableData.length > rowsPerPageOptions[0],
+    enablePagination: false,
+    selectAllMode: 'all',
     enableDensityToggle: tableProps.enableDensityToggle ?? false,
     enableFullScreenToggle: tableProps.enableFullScreenToggle ?? false,
     // MRT adds a drag handle to every header when grouping is enabled, for drag-to-group.
@@ -800,15 +783,6 @@ export default function Table<RowItem extends Record<string, any>>({
     icons: {
       ...tableProps.icons,
       MoreHorizIcon: () => <Icon icon="mdi:more-vert" />,
-    },
-    onPaginationChange: (updater: any) => {
-      if (!tableProps.data?.length) return;
-      const pagination = updater({ pageIndex: Number(page) - 1, pageSize: Number(pageSize) });
-      setPage(pagination.pageIndex + 1);
-      setPageSize(pagination.pageSize);
-      if (pagination.pageSize !== Number(pageSize)) {
-        setTablesRowsPerPage(pagination.pageSize);
-      }
     },
     onGlobalFilterChange: setGlobalFilter,
     onColumnVisibilityChange: (
@@ -922,14 +896,10 @@ export default function Table<RowItem extends Record<string, any>>({
         ...(tableProps.state ?? {}),
         columnOrder,
         columnVisibility: mergedColumnVisibility,
-        pagination: {
-          pageIndex: page - 1,
-          pageSize: pageSize,
-        },
         globalFilter,
         ...(globalFilter ? { showGlobalFilter: true } : {}),
       }),
-      [tableProps.state, columnOrder, mergedColumnVisibility, page, pageSize, globalFilter]
+      [tableProps.state, columnOrder, mergedColumnVisibility, globalFilter]
     ),
     positionActionsColumn: 'last',
     layoutMode: 'grid',
@@ -944,12 +914,6 @@ export default function Table<RowItem extends Record<string, any>>({
     ),
     muiSearchTextFieldProps: {
       id: 'table-search-field',
-    },
-    muiPaginationProps: {
-      rowsPerPageOptions: rowsPerPageOptions,
-      showFirstButton: false,
-      showLastButton: false,
-      SelectProps: paginationSelectProps,
     },
     muiTableBodyCellProps: {
       sx: {
@@ -991,13 +955,11 @@ export default function Table<RowItem extends Record<string, any>>({
       size: 'small',
       sx: { padding: 0 },
     },
-    muiSelectAllCheckboxProps: ({ table: tbl }) => ({
+    muiSelectAllCheckboxProps: () => ({
       size: 'small',
       sx: { padding: 0 },
-      // MRT's page selection state also counts the rows of collapsed groups and the rest
-      // of a group on later pages, which can't be selected here, so the checkbox would never
-      // read as checked or clear the rows it selected. Reflect the rows on screen instead.
-      ...(tableProps.enableGrouping ? getGroupedSelectAllState(tbl) : {}),
+      disabled: incomplete,
+      title: incomplete ? t('translation|Incomplete') : undefined,
     }),
   });
 
@@ -1017,6 +979,7 @@ export default function Table<RowItem extends Record<string, any>>({
     containerWidth > 0 &&
     tableColumns.filter(col => mergedColumnVisibility[col.id ?? ''] !== false).length *
       DEFAULT_MIN_COLUMN_WIDTH +
+      rowNumberWidth +
       (tableProps.enableRowSelection ? 44 : 0) +
       (tableProps.enableRowActions ? 52 : 0) >
       containerWidth;
@@ -1063,17 +1026,104 @@ export default function Table<RowItem extends Record<string, any>>({
       preGridTemplateColumns = `44px ${preGridTemplateColumns}`;
     }
 
-    return preGridTemplateColumns;
+    return `${rowNumberWidth}px ${preGridTemplateColumns}`;
   }, [
     tableProps.columns,
     mergedColumnVisibility,
     tableProps.enableRowActions,
     tableProps.enableRowSelection,
     needsHorizontalScroll,
+    rowNumberWidth,
   ]);
 
   const rows = useMRT_Rows(table);
   const rowIds = useMemo(() => rows.map(r => r.id), [rows]);
+  const rowNumbers = useMemo(() => {
+    let number = 0;
+    return rows.map(row => (row.getIsGrouped() ? undefined : ++number));
+  }, [rows]);
+  const getItemKey = useCallback((index: number) => rows[index].id, [rows]);
+  const { virtualizer, maxHeight, headerHeight, navigationHeight } = useTableVirtualizer(
+    rows.length,
+    scrollRef,
+    headerRef,
+    toolbarRef,
+    getItemKey,
+    !loading && !errorMessage && !!tableProps.data?.length
+  );
+  const virtualRows = virtualizer.getVirtualItems();
+  const topPadding = Math.max(0, (virtualRows[0]?.start ?? headerHeight) - headerHeight);
+  const bottomPadding = Math.max(
+    0,
+    virtualizer.getTotalSize() - ((virtualRows.at(-1)?.end ?? headerHeight) - headerHeight)
+  );
+  const filteredCount = table.getFilteredRowModel().flatRows.length;
+  const totalCount = tableProps.data?.length ?? 0;
+  const hasInteractiveFilters = !!globalFilter || !!table.getState().columnFilters?.length;
+
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
+  const lastAutoLoadCount = useRef<number | null>(null);
+  const lastTouchY = useRef<number | null>(null);
+  const loadNextBatch = useCallback(
+    async (retry = false) => {
+      if (!hasMore || !onLoadMore || loadingMoreRef.current || (loadError && !retry)) return;
+      loadingMoreRef.current = true;
+      setLoadingMore(true);
+      setLoadError(null);
+      try {
+        await onLoadMore();
+      } catch (error) {
+        console.error('Loading more table rows:', error);
+        setLoadError(error instanceof Error ? error : new Error(String(error)));
+      } finally {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    },
+    [hasMore, loadError, onLoadMore]
+  );
+  const loadMoreIfNearEnd = useCallback(() => {
+    const element = scrollRef.current;
+    if (
+      element &&
+      !loading &&
+      !errorMessage &&
+      Array.isArray(tableProps.data) &&
+      element.clientHeight > 0 &&
+      element.scrollHeight - element.scrollTop - element.clientHeight <= 100
+    ) {
+      void loadNextBatch();
+    }
+  }, [errorMessage, loading, loadNextBatch, tableProps.data]);
+
+  useEffect(() => {
+    if (
+      !loadingMore &&
+      !loading &&
+      !errorMessage &&
+      Array.isArray(tableProps.data) &&
+      hasMore &&
+      (rows.length === 0 || virtualRows.length > 0) &&
+      lastAutoLoadCount.current !== tableData.length
+    ) {
+      lastAutoLoadCount.current = tableData.length;
+      loadMoreIfNearEnd();
+    }
+    if (!hasMore) lastAutoLoadCount.current = null;
+  }, [
+    errorMessage,
+    hasMore,
+    loading,
+    loadingMore,
+    loadMoreIfNearEnd,
+    maxHeight,
+    rows.length,
+    tableData.length,
+    tableProps.data,
+    virtualRows.length,
+  ]);
 
   // Handle shift+click range selection
   const handleRowClick = (e: React.MouseEvent, clickedIndex: number) => {
@@ -1095,14 +1145,15 @@ export default function Table<RowItem extends Record<string, any>>({
     e.preventDefault();
     e.stopPropagation();
 
-    if (e.shiftKey && lastSelectedRowIndex !== null) {
-      const start = Math.min(lastSelectedRowIndex, clickedIndex);
-      const end = Math.max(lastSelectedRowIndex, clickedIndex);
+    const anchorIndex = lastSelectedRowId === null ? -1 : rowIds.indexOf(lastSelectedRowId);
+    if (e.shiftKey && anchorIndex !== -1) {
+      const start = Math.min(anchorIndex, clickedIndex);
+      const end = Math.max(anchorIndex, clickedIndex);
 
       const newSelected: Record<string, boolean> = {};
       for (let i = start; i <= end; i++) {
         const rowId = rowIds[i];
-        if (rowId && !(tableProps.enableGrouping && rows[i]?.getIsGrouped())) {
+        if (rowId !== undefined && rows[i]?.getCanSelect() && !rows[i]?.getIsGrouped()) {
           newSelected[rowId] = true;
         }
       }
@@ -1110,16 +1161,24 @@ export default function Table<RowItem extends Record<string, any>>({
       table.setRowSelection(prev => ({ ...prev, ...newSelected }));
     } else {
       const rowId = rowIds[clickedIndex];
+      if (rowId === undefined) return;
       table.setRowSelection(prev => ({ ...prev, [rowId]: !prev[rowId] }));
-      setLastSelectedRowIndex(clickedIndex);
+      setLastSelectedRowId(rowId);
     }
   };
 
   const emptyMsg = emptyMessage || t('No data to be shown.');
-  const isEmpty = !errorMessage && !tableProps.data?.length && !loading;
+  const isEmpty = !errorMessage && !tableProps.data?.length && !loading && !incomplete;
   const noSearchResults = !errorMessage && !loading && !isEmpty && rows.length === 0;
   const statusMsg =
-    errorMessage || (isEmpty ? emptyMsg : noSearchResults ? t('No results found') : '');
+    errorMessage ||
+    (incomplete && !loading && rows.length === 0
+      ? t('translation|Incomplete')
+      : isEmpty
+      ? emptyMsg
+      : noSearchResults
+      ? t('No results found')
+      : '');
 
   // Defer status text by one render so NVDA always sees a change ('' → message).
   const [announcedStatus, setAnnouncedStatus] = useState<
@@ -1146,7 +1205,9 @@ export default function Table<RowItem extends Record<string, any>>({
   } else if (!tableProps.data?.length) {
     content = (
       <Paper variant="outlined">
-        <Empty actions={emptyActions}>{emptyMsg}</Empty>
+        <Empty actions={incomplete ? undefined : emptyActions}>
+          {incomplete ? t('translation|Incomplete') : emptyMsg}
+        </Empty>
       </Paper>
     );
   } else {
@@ -1155,20 +1216,37 @@ export default function Table<RowItem extends Record<string, any>>({
     content = (
       <>
         <MuiTable
-          tabIndex={needsHorizontalScroll ? 0 : undefined}
+          aria-rowcount={incomplete ? -1 : rows.length + 1}
+          tabIndex={0}
           sx={{
             display: 'grid',
             border: '1px solid',
             borderColor: theme.palette.tables.head.borderColor,
             borderRadius: 1,
             borderBottom: 'none',
-            overflowX: 'auto',
+            overflow: 'visible',
             width: '100%',
+            minWidth: needsHorizontalScroll
+              ? tableColumns.filter(col => mergedColumnVisibility[col.id ?? ''] !== false).length *
+                  DEFAULT_MIN_COLUMN_WIDTH +
+                rowNumberWidth +
+                (tableProps.enableRowSelection ? 44 : 0) +
+                (tableProps.enableRowActions ? 52 : 0)
+              : undefined,
             gridTemplateColumns,
+            '& .MuiTableCell-head': {
+              position: 'sticky',
+              top: 0,
+              zIndex: 2,
+              backgroundColor: theme.palette.background.muted,
+            },
           }}
         >
           <TableHead sx={{ display: 'contents' }}>
             <StyledHeadRow>
+              <TableCell ref={headerRef} scope="col">
+                #
+              </TableCell>
               {headerGroups[0].headers.map(header => (
                 <MemoHeadCell
                   key={header.id}
@@ -1178,10 +1256,12 @@ export default function Table<RowItem extends Record<string, any>>({
                   sorting={header.column.getIsSorted()}
                   showColumnFilters={table.getState().showColumnFilters}
                   selected={table.getSelectedRowModel().flatRows.length}
+                  canSelectAll={!incomplete}
                   pageSelection={
                     tableProps.enableGrouping
-                      ? rows
-                          .map(
+                      ? table
+                          .getFilteredRowModel()
+                          .flatRows.map(
                             row =>
                               `${row.id}:${row.getCanSelect() ? 1 : 0}${
                                 row.getIsSelected() ? 1 : 0
@@ -1196,49 +1276,41 @@ export default function Table<RowItem extends Record<string, any>>({
             </StyledHeadRow>
           </TableHead>
           <StyledBody>
-            {tableProps.enableGrouping &&
-              getContinuedGroupRows(table, rows).map(row => (
-                <GroupRow
-                  key={`${row.id}-continued`}
-                  row={row as MRT_Row<Record<string, any>>}
-                  table={table as MRT_TableInstance<Record<string, any>>}
-                  isExpanded={row.getIsExpanded()}
-                  continued
-                />
-              ))}
-            {rows.map((row, index) =>
-              tableProps.enableGrouping && row.getIsGrouped() ? (
+            {noSearchResults && (
+              <StyledRow>
+                <TableCell sx={{ gridColumn: '1 / -1' }}>
+                  <Empty>{incomplete ? t('translation|Incomplete') : t('No results found')}</Empty>
+                </TableCell>
+              </StyledRow>
+            )}
+            {topPadding > 0 && <VirtualSpacer height={topPadding} />}
+            {virtualRows.map(virtualRow => {
+              const row = rows[virtualRow.index];
+              return tableProps.enableGrouping && row.getIsGrouped() ? (
                 <GroupRow
                   key={row.id}
                   row={row as MRT_Row<Record<string, any>>}
                   table={table as MRT_TableInstance<Record<string, any>>}
                   isExpanded={row.getIsExpanded()}
+                  virtualIndex={virtualRow.index}
+                  measureElement={virtualizer.measureElement}
                 />
               ) : (
                 <Row
                   key={row.id}
-                  rowIndex={index}
+                  rowIndex={virtualRow.index}
+                  rowNumber={rowNumbers[virtualRow.index]!}
+                  measureElement={virtualizer.measureElement}
                   cells={row.getVisibleCells() as MRT_Cell<Record<string, any>, unknown>[]}
                   table={table as MRT_TableInstance<Record<string, any>>}
                   isSelected={row.getIsSelected()}
                   onRowClick={handleRowClick}
                 />
-              )
-            )}
+              );
+            })}
+            {bottomPadding > 0 && <VirtualSpacer height={bottomPadding} />}
           </StyledBody>
         </MuiTable>
-        {(!hideEmptyBottomToolbar ||
-          table.options.enablePagination ||
-          table.options.renderBottomToolbarCustomActions ||
-          table.getState().isLoading ||
-          table.getState().isSaving ||
-          table.getState().showProgressBars ||
-          table.getState().showAlertBanner ||
-          table.getState().showToolbarDropZone ||
-          table.getState().grouping?.length ||
-          Object.values(table.getState().rowSelection ?? {}).some(Boolean)) && (
-          <MRT_BottomToolbar table={table} />
-        )}
       </>
     );
   }
@@ -1248,8 +1320,123 @@ export default function Table<RowItem extends Record<string, any>>({
       <Box role="status" aria-live="polite" aria-atomic="true" sx={visuallyHidden}>
         {announcedStatus}
       </Box>
-      {toolbar}
-      {content}
+      <Box
+        ref={toolbarRef}
+        sx={
+          stickyPageHeader
+            ? {
+                position: 'sticky',
+                top: navigationHeight,
+                zIndex: theme.zIndex.appBar - 3,
+                backgroundColor: theme.palette.background.default,
+              }
+            : undefined
+        }
+      >
+        {toolbar}
+      </Box>
+      <Box
+        ref={scrollRef}
+        data-virtual-table-scroll
+        tabIndex={!loading && !errorMessage && hasMore && tableData.length === 0 ? 0 : undefined}
+        onScroll={loadMoreIfNearEnd}
+        onWheel={event => {
+          if (event.deltaY > 0) loadMoreIfNearEnd();
+        }}
+        onTouchStart={event => {
+          lastTouchY.current = event.touches[0]?.clientY ?? null;
+        }}
+        onTouchMove={event => {
+          const currentY = event.touches[0]?.clientY;
+          if (
+            currentY !== undefined &&
+            lastTouchY.current !== null &&
+            currentY < lastTouchY.current
+          ) {
+            loadMoreIfNearEnd();
+          }
+          lastTouchY.current = currentY ?? null;
+        }}
+        onTouchEnd={() => {
+          lastTouchY.current = null;
+        }}
+        onTouchCancel={() => {
+          lastTouchY.current = null;
+        }}
+        onKeyDown={event => {
+          if (
+            (event.target === event.currentTarget ||
+              (event.target instanceof HTMLElement && event.target.tagName === 'TABLE')) &&
+            ['ArrowDown', 'PageDown', 'End'].includes(event.key)
+          ) {
+            loadMoreIfNearEnd();
+          }
+        }}
+        sx={{ maxHeight, minHeight: hasMore ? 80 : undefined, overflow: 'auto' }}
+      >
+        {content}
+      </Box>
+      {!loading && (!errorMessage || (hasMore && onLoadMore)) && (
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            minHeight: 40,
+          }}
+        >
+          <Box>
+            {table.options.renderBottomToolbarCustomActions?.({ table })}
+            {unmanagedPagination && (
+              <Typography variant="caption" color="error">
+                {t('translation|Incomplete')}
+              </Typography>
+            )}
+            {loadError && (
+              <Typography variant="caption" color="error">
+                {loadError.message}
+              </Typography>
+            )}
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+            {loadingMore && (
+              <Typography variant="caption">{t('translation|Loading...')}</Typography>
+            )}
+            {(loadError || errorMessage) && hasMore && onLoadMore && (
+              <Button size="small" onClick={() => void loadNextBatch(true)}>
+                {t('translation|Try Again')}
+              </Button>
+            )}
+            {!errorMessage && (
+              <Typography
+                component="output"
+                aria-label={t('translation|Count')}
+                variant="caption"
+                color={loadError ? 'error' : 'text.secondary'}
+              >
+                {t('translation|Count')}:{' '}
+                {incomplete
+                  ? remainingItemCount !== undefined &&
+                    filteredCount === totalCount &&
+                    !hasInteractiveFilters
+                    ? t('glossary|{{ loaded }} of ~{{ total }}', {
+                        loaded: totalCount.toLocaleString(),
+                        total: (totalCount + remainingItemCount).toLocaleString(),
+                      })
+                    : t('glossary|{{ loaded }} loaded', {
+                        loaded:
+                          filteredCount === totalCount
+                            ? totalCount.toLocaleString()
+                            : `${filteredCount.toLocaleString()} / ${totalCount.toLocaleString()}`,
+                      })
+                  : filteredCount === totalCount
+                  ? totalCount.toLocaleString()
+                  : `${filteredCount.toLocaleString()} / ${totalCount.toLocaleString()}`}
+              </Typography>
+            )}
+          </Box>
+        </Box>
+      )}
     </Box>
   );
 }
@@ -1264,6 +1451,7 @@ const MemoHeadCell = memo(
     sorting: string | false;
     isFiltered: boolean;
     selected: number;
+    canSelectAll: boolean;
     /**
      * The rows on screen with whether each can be and is selected, when the select all
      * state depends on them. It changes without the selected count or the row ids, e.g.
@@ -1290,53 +1478,19 @@ const MemoHeadCell = memo(
     a.isFiltered === b.isFiltered &&
     a.showColumnFilters === b.showColumnFilters &&
     (a.header.column.id === 'mrt-row-select'
-      ? a.selected === b.selected && a.pageSelection === b.pageSelection
+      ? a.selected === b.selected &&
+        a.pageSelection === b.pageSelection &&
+        a.canSelectAll === b.canSelectAll
       : true) &&
     a.filterValue === b.filterValue
 );
 
-/**
- * Select-all state for a grouped table, based on the selectable rows on screen: the rows
- * of expanded groups on the current page.
- */
-function getGroupedSelectAllState<RowItem extends Record<string, any>>(
-  table: MRT_TableInstance<RowItem>
-) {
-  const visibleRows = table
-    .getRowModel()
-    .rows.filter(row => !row.getIsGrouped() && row.getCanSelect());
-  const selectedCount = visibleRows.filter(row => row.getIsSelected()).length;
-  const checked = visibleRows.length > 0 && selectedCount === visibleRows.length;
-  return {
-    checked,
-    indeterminate: !checked && selectedCount > 0,
-  };
-}
-
-/**
- * The group headings above the first row of a page that are on an earlier page, outermost
- * first, so a group continuing from the previous page still shows what it is.
- */
-function getContinuedGroupRows<RowItem extends Record<string, any>>(
-  table: MRT_TableInstance<RowItem>,
-  pageRows: MRT_Row<RowItem>[]
-): MRT_Row<RowItem>[] {
-  const firstRow = pageRows[0];
-  if (!firstRow || firstRow.depth === 0) {
-    return [];
-  }
-  const allRows = table.getPrePaginationRowModel().rows;
-  const start = allRows.findIndex(row => row.id === firstRow.id);
-  const headings: MRT_Row<RowItem>[] = [];
-  let depth = firstRow.depth;
-  for (let index = start - 1; index >= 0 && depth > 0; index--) {
-    const row = allRows[index];
-    if (row.getIsGrouped() && row.depth < depth) {
-      headings.unshift(row);
-      depth = row.depth;
-    }
-  }
-  return headings;
+function VirtualSpacer({ height }: { height: number }) {
+  return (
+    <StyledRow aria-hidden="true">
+      <TableCell sx={{ gridColumn: '1 / -1', height, p: 0, border: 0 }} />
+    </StyledRow>
+  );
 }
 
 /**
@@ -1347,15 +1501,15 @@ function GroupRow<RowItem extends Record<string, any>>({
   row,
   table,
   isExpanded,
-  continued = false,
+  virtualIndex,
+  measureElement,
 }: {
   row: MRT_Row<RowItem>;
   table: MRT_TableInstance<RowItem>;
   isExpanded: boolean;
-  /** Whether the group started on an earlier page. */
-  continued?: boolean;
+  virtualIndex: number;
+  measureElement: (element: HTMLTableCellElement | null) => void;
 }) {
-  const { t } = useTranslation();
   const column = row.groupingColumnId ? table.getColumn(row.groupingColumnId) : undefined;
   const cell = row.getAllCells().find(it => it.column.id === row.groupingColumnId);
   const GroupedCell = column?.columnDef.GroupedCell;
@@ -1366,8 +1520,10 @@ function GroupRow<RowItem extends Record<string, any>>({
   const count = row.getLeafRows().filter(it => !it.getIsGrouped()).length;
 
   return (
-    <StyledRow data-grouped="true">
+    <StyledRow data-grouped="true" aria-rowindex={virtualIndex + 2}>
       <TableCell
+        ref={measureElement}
+        data-index={virtualIndex}
         colSpan={table.getVisibleLeafColumns().length}
         sx={theme => ({
           gridColumn: '1 / -1',
@@ -1388,11 +1544,6 @@ function GroupRow<RowItem extends Record<string, any>>({
           <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1 }}>
             ({count})
           </Typography>
-          {continued && (
-            <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 1 }}>
-              {t('continued')}
-            </Typography>
-          )}
         </Button>
       </TableCell>
     </StyledRow>
@@ -1406,14 +1557,25 @@ const Row = memo(
     isSelected,
     onRowClick,
     rowIndex,
+    rowNumber,
+    measureElement,
   }: {
     table: MRT_TableInstance<RowItem>;
     cells: MRT_Cell<RowItem, unknown>[];
     isSelected: boolean;
     onRowClick?: (e: React.MouseEvent, rowIndex: number) => void;
     rowIndex: number;
+    rowNumber: number;
+    measureElement: (element: HTMLTableCellElement | null) => void;
   }) => (
-    <StyledRow data-selected={isSelected} onClickCapture={e => onRowClick?.(e, rowIndex)}>
+    <StyledRow
+      data-selected={isSelected}
+      aria-rowindex={rowIndex + 2}
+      onClickCapture={e => onRowClick?.(e, rowIndex)}
+    >
+      <TableCell ref={measureElement} data-index={rowIndex}>
+        {rowNumber}
+      </TableCell>
       {cells.map(cell => (
         <MemoCell
           cell={cell as MRT_Cell<Record<string, any>, unknown>}

@@ -45,8 +45,8 @@ import PodList from '../../pod/List';
 import ResourceQuotaList from '../../resourceQuota/List';
 import SecretList from '../../secret/List';
 import { BASE_SECRET } from '../../secret/storyHelper';
-import WorkloadOverview from '../../workload/Overview';
 import { setWhetherSidebarOpen } from '../../Sidebar/sidebarSlice';
+import WorkloadOverview from '../../workload/Overview';
 import { CreateResourceButton } from '../CreateResourceButton';
 import ResourceListView from './ResourceListView';
 
@@ -185,6 +185,29 @@ describe('ResourceListView', () => {
     });
     expect(lastSectionFilterHeaderPropsHolder.current.title).toBe('Pods');
     localStorage.removeItem('sidebar');
+  });
+
+  it('enables sticky, right-aligned controls for list routes but not embedded lists', () => {
+    const props = { title: 'Pods', data: [], columns: [] };
+    const { unmount } = render(
+      <TestContext routerMap={{ cluster: 'test' }} urlPrefix="/c">
+        <ResourceListView {...props} />
+      </TestContext>
+    );
+    expect(lastResourceTablePropsHolder.current.stickyPageHeader).toBe(true);
+    expect(lastSectionFilterHeaderPropsHolder.current.titleSideActionsOnRight).toBe(true);
+
+    unmount();
+    render(
+      <TestContext
+        routerMap={{ cluster: 'test', namespace: 'default', name: 'pod' }}
+        urlPrefix="/c"
+      >
+        <ResourceListView {...props} />
+      </TestContext>
+    );
+    expect(lastResourceTablePropsHolder.current.stickyPageHeader).toBe(false);
+    expect(lastSectionFilterHeaderPropsHolder.current.titleSideActionsOnRight).toBe(false);
   });
 });
 

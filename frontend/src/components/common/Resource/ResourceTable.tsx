@@ -51,7 +51,6 @@ import { DefaultHeaderAction, RowAction } from '../../../redux/actionButtonsSlic
 import { useNamespaces } from '../../../redux/filterSlice';
 import { HeadlampEventType, useEventCallback } from '../../../redux/headlampEventSlice';
 import { useTypedSelector } from '../../../redux/hooks';
-import { useSettings } from '../../App/Settings/hook';
 import { ClusterGroupErrorMessage } from '../../cluster/ClusterGroupErrorMessage';
 import { useLocalStorageState } from '../../globalSearch/useLocalStorageState';
 import { DateLabel } from '../Label';
@@ -200,9 +199,15 @@ export interface ResourceTableProps<RowItem> {
   errors?: ApiError[] | null;
   /** Whether the displayed rows came from a complete LIST snapshot. */
   hasCompleteSnapshot?: boolean;
+  /** Whether another server-side batch is available. */
+  hasMore?: boolean;
+  /** Estimated number of server-side rows not yet loaded. */
+  remainingItemCount?: number;
+  /** Load the next server-side batch. */
+  onLoadMore?: () => Promise<void>;
   /** Warnings about live updates for listed resources. */
   watchErrors?: ApiError[];
-  /** State of the Table (page, rows per page) is reflected in the url */
+  /** Reflect the table filter in the URL. */
   reflectInURL?: string | boolean;
   /**
    * Optional quick-action controls (e.g. "Refresh", "Create <Kind>") shown
@@ -212,6 +217,8 @@ export interface ResourceTableProps<RowItem> {
   emptyActions?: ReactNode;
   /** Content displayed beside the table toolbar controls. */
   toolbarContent?: ReactNode;
+  /** Keep top-level list controls visible while the page scrolls. */
+  stickyPageHeader?: boolean;
 }
 
 export interface ResourceTableFromResourceClassProps<KubeClass extends KubeObjectClass>
@@ -247,7 +254,13 @@ export default function ResourceTable<KubeClass extends KubeObjectClass>(
       ? directProps.errors[0].message
       : undefined);
 
-  return <ResourceTableContent {...directProps} errorMessage={errorMessage} />;
+  return (
+    <ResourceTableContent
+      {...directProps}
+      hasCompleteSnapshot={snapshotComplete}
+      errorMessage={errorMessage}
+    />
+  );
 }
 
 function TableFromResourceClass<KubeClass extends KubeObjectClass>(
@@ -289,6 +302,16 @@ function TableFromResourceClass<KubeClass extends KubeObjectClass>(
       id={id || `headlamp-${resourceClass.pluralName}`}
       {...otherProps}
       errorMessage={errorMessage}
+      hasCompleteSnapshot={
+        clusters?.length === 0 || (otherProps.hasCompleteSnapshot ?? listed.hasCompleteSnapshot)
+      }
+      hasMore={clusters?.length === 0 ? false : otherProps.hasMore ?? listed.hasMore}
+      remainingItemCount={
+        clusters?.length === 0
+          ? undefined
+          : otherProps.remainingItemCount ?? listed.remainingItemCount
+      }
+      onLoadMore={clusters?.length === 0 ? undefined : otherProps.onLoadMore ?? listed.loadMore}
       watchErrors={[...(watchErrors ?? []), ...(providedWatchErrors ?? [])]}
       data={currentItems}
     />
@@ -399,10 +422,14 @@ function ResourceTableContent<RowItem extends KubeObject>(props: ResourceTablePr
     watchErrors,
     emptyActions,
     toolbarContent,
+    stickyPageHeader,
+    hasCompleteSnapshot,
+    hasMore,
+    remainingItemCount,
+    onLoadMore,
   } = props;
   const { t } = useTranslation(['glossary', 'translation']);
   const theme = useTheme();
-  const storeRowsPerPageOptions = useSettings('tableRowsPerPageOptions');
   const clusters = useSelectedClusters();
   const tableProcessors = useTypedSelector(state => state.resourceTable.tableColumnsProcessors);
   const defaultFilterFunc = useFilterFunc(undefined, noNamespaceFilter);
@@ -816,6 +843,11 @@ function ResourceTableContent<RowItem extends KubeObject>(props: ResourceTablePr
     <>
       <ClusterGroupErrorMessage errors={errors} watchErrors={watchErrors} />
       <Table<RowItem>
+        stickyPageHeader={stickyPageHeader}
+        hasCompleteSnapshot={hasCompleteSnapshot}
+        hasMore={hasMore}
+        remainingItemCount={remainingItemCount}
+        onLoadMore={onLoadMore}
         enableFullScreenToggle={false}
         renderTopToolbarCustomActions={toolbarContent ? () => toolbarContent : undefined}
         enableFacetedValues={enableFacetedValues}
@@ -826,7 +858,6 @@ function ResourceTableContent<RowItem extends KubeObject>(props: ResourceTablePr
         data={(data ?? []) as Array<RowItem>}
         loading={data === null}
         initialState={initialState}
-        rowsPerPage={storeRowsPerPageOptions}
         state={{
           columnVisibility,
           sorting,

@@ -147,7 +147,18 @@ export default function NavigationTabs() {
     ?.map((item: SidebarItemProps) => ({ label: item.label, component: <></> }));
 
   return (
-    <Box component="nav" aria-label={t('translation|Main Navigation')}>
+    <Box
+      component="nav"
+      data-main-navigation
+      aria-label={t('translation|Main Navigation')}
+      sx={theme => ({
+        position: 'sticky',
+        top: 0,
+        transform: 'translateX(var(--headlamp-main-scroll-left, 0px))',
+        zIndex: theme.zIndex.appBar - 2,
+        backgroundColor: theme.palette.background.default,
+      })}
+    >
       <Tabs
         tabs={level1TabRoutes}
         onTabChanged={tabChangeHandler}

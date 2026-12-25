@@ -16,7 +16,6 @@
 
 import { Icon, InlineIcon } from '@iconify/react';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import { Theme } from '@mui/material/styles';
@@ -25,18 +24,16 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
-import TablePagination from '@mui/material/TablePagination';
 import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import { SxProps } from '@mui/system';
 import { visuallyHidden } from '@mui/utils';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { getTablesRowsPerPage, setTablesRowsPerPage } from '../../helpers/tablesRowsPerPage';
-import { useURLState } from '../../lib/util';
-import { useSettings } from '../App/Settings/hook';
 import Empty from './EmptyContent';
 import Loader from './Loader';
+import { getRowNumberColumnWidth, useTableVirtualizer } from './Table/useTableVirtualizer';
 
 type sortFunction = (arg1: any, arg2: any) => number;
 type getterFunction = (arg: any) => any;
@@ -69,19 +66,17 @@ export interface SimpleTableProps {
     | null
     | undefined;
   filterFunction?: ((...args: any[]) => boolean) | null;
+  /** @deprecated Built-in tables no longer paginate. */
   rowsPerPage?: number[];
   emptyMessage?: string;
   errorMessage?: string | null;
   defaultSortingColumn?: number;
   noTableHeader?: boolean;
-  /** Whether to reflect the page/perPage properties in the URL.
-   * If assigned to a string, it will be the prefix for the page/perPage parameters.
-   * If true or '', it'll reflect the parameters without a prefix.
-   * By default, no parameters are reflected in the URL. */
+  /** @deprecated Built-in tables no longer store pagination in the URL. */
   reflectInURL?: string | boolean;
-  /** The page number to show by default (by default it's the first page). */
+  /** @deprecated Built-in tables no longer paginate. */
   page?: number;
-  /** Whether to show the pagination component */
+  /** @deprecated Built-in tables no longer paginate. */
   showPagination?: boolean;
   /** The style for the table */
   className?: string;
@@ -124,63 +119,24 @@ function ColumnSortButtons(props: ColumnSortButtonProps) {
   );
 }
 
-// Use a zero-indexed "useURLState" hook, so pages are shown in the URL as 1-indexed
-// but internally are 0-indexed.
-function usePageURLState(
-  key: string,
-  prefix: string,
-  initialPage: number
-): ReturnType<typeof useURLState> {
-  const [page, setPage] = useURLState(key, { defaultValue: initialPage + 1, prefix });
-  const [zeroIndexPage, setZeroIndexPage] = React.useState(page - 1);
-
-  React.useEffect(() => {
-    setZeroIndexPage((zeroIndexPage: number) => {
-      if (page - 1 !== zeroIndexPage) {
-        return page - 1;
-      }
-
-      return zeroIndexPage;
-    });
-  }, [page]);
-
-  React.useEffect(() => {
-    setPage(zeroIndexPage + 1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zeroIndexPage]);
-
-  return [zeroIndexPage, setZeroIndexPage];
-}
-
 export default function SimpleTable(props: SimpleTableProps) {
   const {
     columns,
     data,
     filterFunction = null,
     emptyMessage = null,
-    page: initialPage = 0,
-    // @todo: This is a workaround due to how the pagination is built by default.
-    showPagination = !import.meta.env.UNDER_TEST, // Disable for snapshots: The pagination uses useId so snapshots will fail.
     errorMessage = null,
     defaultSortingColumn,
     noTableHeader = false,
-    reflectInURL,
     className,
     sx,
   } = props;
-  const shouldReflectInURL = reflectInURL !== undefined && reflectInURL !== false;
-  const prefix = reflectInURL === true ? '' : reflectInURL || '';
-  const [page, setPage] = usePageURLState(shouldReflectInURL ? 'p' : '', prefix, initialPage);
   const [currentData, setCurrentData] = React.useState(data);
   const [displayData, setDisplayData] = React.useState(data);
-  const storeRowsPerPageOptions = useSettings('tableRowsPerPageOptions');
-  const rowsPerPageOptions = props.rowsPerPage || storeRowsPerPageOptions;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const defaultRowsPerPage = React.useMemo(() => getTablesRowsPerPage(rowsPerPageOptions[0]), []);
-  const [rowsPerPage, setRowsPerPage] = useURLState(shouldReflectInURL ? 'perPage' : '', {
-    defaultValue: defaultRowsPerPage,
-    prefix,
-  });
+  const scrollRef = React.useRef<HTMLDivElement>(null);
+  const headerRef = React.useRef<HTMLTableCellElement>(null);
+  const toolbarRef = React.useRef<HTMLDivElement>(null);
+  const rowNumberWidth = getRowNumberColumnWidth(displayData?.length ?? 0);
   const gridTemplateColumns = React.useMemo(() => {
     const columnsTemplates = columns.map(column => column.gridTemplate || 1);
     const templates: string[] = [];
@@ -192,8 +148,8 @@ export default function SimpleTable(props: SimpleTableProps) {
       }
     });
 
-    return templates.join(' ');
-  }, [columns]);
+    return `${rowNumberWidth}px ${templates.join(' ')}`;
+  }, [columns, rowNumberWidth]);
   const [isIncreasingOrder, setIsIncreasingOrder] = React.useState(
     !defaultSortingColumn || defaultSortingColumn > 0
   );
@@ -203,44 +159,14 @@ export default function SimpleTable(props: SimpleTableProps) {
   );
   const { t } = useTranslation();
 
-  function handleChangePage(_event: any, newPage: number) {
-    setPage(newPage);
-  }
-
-  // Protect against invalid page values
-  React.useEffect(() => {
-    if (page < 0) {
-      setPage(0);
-      return;
-    }
-
-    if (displayData && page * rowsPerPage > displayData.length) {
-      setPage(Math.floor(displayData.length / rowsPerPage));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, displayData, rowsPerPage]);
-
-  function handleChangeRowsPerPage(
-    event: React.ChangeEvent<HTMLTextAreaElement> | React.ChangeEvent<HTMLInputElement>
-  ) {
-    const numRows = +event.target.value;
-    setTablesRowsPerPage(numRows);
-    setRowsPerPage(numRows);
-    setPage(0);
-  }
-
   React.useEffect(
     () => {
       if (currentData === data) {
         return;
       }
 
-      // If the currentData is not up to date and we are in the first page, then update
-      // it directly. Otherwise it will require user's intervention.
-      if (!currentData || currentData.length === 0 || page === 0) {
-        setCurrentData(data);
-        setDisplayData(getSortData() || data);
-      }
+      setCurrentData(data);
+      setDisplayData(getSortData() || data);
     },
     // eslint-disable-next-line
     [data, currentData]
@@ -336,6 +262,60 @@ export default function SimpleTable(props: SimpleTableProps) {
     setAnnouncedStatus(statusMsg);
   }, [statusMsg]);
 
+  const filteredData = (displayData ?? []).filter(item => !filterFunction || filterFunction(item));
+  const previousFilteredData = React.useRef<typeof filteredData>();
+  const getItemKey = React.useCallback((index: number) => index, []);
+  const { virtualizer, maxHeight, headerHeight } = useTableVirtualizer(
+    filteredData.length,
+    scrollRef,
+    headerRef,
+    toolbarRef,
+    getItemKey,
+    !!currentData?.length
+  );
+  React.useEffect(() => {
+    const previous = previousFilteredData.current;
+    if (
+      !previous ||
+      previous.length !== filteredData.length ||
+      filteredData.some((item, index) => item !== previous[index])
+    ) {
+      previousFilteredData.current = filteredData;
+      virtualizer.measure();
+    }
+  }, [filteredData, virtualizer]);
+  const virtualRows = virtualizer.getVirtualItems();
+  const topPadding = Math.max(0, (virtualRows[0]?.start ?? headerHeight) - headerHeight);
+  const bottomPadding = Math.max(
+    0,
+    virtualizer.getTotalSize() - ((virtualRows.at(-1)?.end ?? headerHeight) - headerHeight)
+  );
+  const countFooter = (
+    <Box
+      sx={{
+        display: 'flex',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        minHeight: 40,
+        px: 2,
+      }}
+    >
+      <Typography
+        component="output"
+        aria-label={t('translation|Count')}
+        variant="caption"
+        color="text.secondary"
+      >
+        {t('translation|Count')}:{' '}
+        {filteredData.length === (displayData?.length ?? 0)
+          ? filteredData.length.toLocaleString()
+          : `${filteredData.length.toLocaleString()} / ${(
+              displayData?.length ?? 0
+            ).toLocaleString()}`}
+      </Typography>
+    </Box>
+  );
+
   let content;
   if (displayData === null) {
     if (!!errorMessage) {
@@ -344,23 +324,6 @@ export default function SimpleTable(props: SimpleTableProps) {
       content = <Loader title={t('Loading table data')} />;
     }
   } else {
-    let filteredData = displayData;
-    if (filterFunction) {
-      filteredData = displayData?.filter(filterFunction);
-    }
-
-    function getPagedRows() {
-      const startIndex = page * rowsPerPage;
-      return filteredData!.slice(startIndex, startIndex + rowsPerPage);
-    }
-
-    if (
-      (filteredData?.length === 0 || (filteredData?.length ?? 0) < page * rowsPerPage) &&
-      page !== 0
-    ) {
-      setPage(0);
-    }
-
     function sortClickHandler(isIncreasingOrder: boolean, index: number) {
       setIsIncreasingOrder(isIncreasingOrder);
       setSortColIndex(index);
@@ -370,167 +333,176 @@ export default function SimpleTable(props: SimpleTableProps) {
       content = (
         <Paper variant="outlined">
           <Empty>{emptyMsg}</Empty>
+          {countFooter}
         </Paper>
       );
     } else {
       content = (
-        <TableContainer
-          className={className}
-          sx={{
-            overflowY: 'hidden',
-            backgroundColor: 'background.default',
-            ...sx,
-          }}
-          component={Paper}
-          variant="outlined"
-          tabIndex={0}
-        >
-          {
-            // Show a refresh button if the data is not up to date, so we allow the user to keep
-            // reading the current data without "losing" it or being sent to the first page
-            currentData !== data && page !== 0 && (
-              <Box textAlign="center" p={2}>
-                <Button
-                  variant="contained"
-                  startIcon={<Icon icon="mdi:refresh" />}
-                  onClick={() => {
-                    setCurrentData(data);
-                    setDisplayData(data);
-                    setPage(0);
-                  }}
-                >
-                  {t('translation|Refresh')}
-                </Button>
-              </Box>
-            )
-          }
-          <Table
-            sx={theme => ({
-              minWidth: '100%',
-              width: 'auto',
-              display: 'grid',
-              gridTemplateColumns: gridTemplateColumns || '1fr',
-              background: theme.palette.background.default,
-              [theme.breakpoints.down('sm')]: {
-                overflowX: 'auto', // make it responsive
-              },
-              '& .MuiTableCell-root': {
-                borderColor: theme.palette.divider,
-                padding: '8px 16px 7px 16px',
+        <Paper variant="outlined">
+          <TableContainer
+            ref={scrollRef}
+            data-virtual-table-scroll
+            className={className}
+            sx={{
+              maxHeight,
+              overflow: 'auto',
+              backgroundColor: 'background.default',
+              ...sx,
+            }}
+          >
+            <Table
+              aria-rowcount={filteredData.length + (noTableHeader ? 0 : 1)}
+              tabIndex={0}
+              sx={theme => ({
+                minWidth: '100%',
+                width: 'auto',
+                display: 'grid',
+                gridTemplateColumns: gridTemplateColumns || '1fr',
+                background: theme.palette.background.default,
                 [theme.breakpoints.down('sm')]: {
-                  padding: '15px 24px 15px 16px',
+                  overflowX: 'auto', // make it responsive
                 },
-                width: '100%',
-                wordWrap: 'break-word',
-              },
-              '& .MuiTableBody-root': {
-                '& .MuiTableRow-root:last-child': {
-                  '& .MuiTableCell-root': {
-                    borderBottom: 'none',
+                '& .MuiTableCell-root': {
+                  borderColor: theme.palette.divider,
+                  padding: '8px 16px 7px 16px',
+                  [theme.breakpoints.down('sm')]: {
+                    padding: '15px 24px 15px 16px',
+                  },
+                  width: '100%',
+                  wordWrap: 'break-word',
+                },
+                '& .MuiTableBody-root': {
+                  '& .MuiTableRow-root:last-child': {
+                    '& .MuiTableCell-root': {
+                      borderBottom: 'none',
+                    },
                   },
                 },
-              },
-              '& .MuiTableCell-head': {
-                overflow: 'hidden',
-                textOverflow: 'unset',
-                whiteSpace: 'nowrap',
-                color: theme.palette.tables.head.text,
-                background: theme.palette.background.muted,
-                width: '100%',
-                minWidth: 'max-content',
-              },
-              '& .MuiTableHead-root, & .MuiTableRow-root, & .MuiTableBody-root': {
-                display: 'contents',
-              },
-            })}
-            size="small"
-          >
-            {!noTableHeader && (
-              <TableHead>
-                <TableRow>
-                  {columns.map(({ label, header, cellProps = {}, sort }, i) => {
-                    const { className = '', ...otherProps } = cellProps;
-                    return (
-                      <TableCell
-                        key={`tabletitle_${i}`}
-                        className={className}
-                        sx={theme => ({
-                          fontWeight: 'bold',
-                          paddingBottom: theme.spacing(0.5),
-                          ...(sort ? { whiteSpace: 'nowrap' } : {}),
-                        })}
-                        {...otherProps}
-                      >
-                        {header || label}
-                        {sort && (
-                          <ColumnSortButtons
-                            isIncreasingOrder={Boolean(isIncreasingOrder)}
-                            isDefaultSorted={sortColIndex === i}
-                            clickHandler={(isIncreasingOrder: boolean) =>
-                              sortClickHandler(isIncreasingOrder, i)
-                            }
-                          />
-                        )}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              </TableHead>
-            )}
-            <TableBody>
-              {filteredData!.length > 0 ? (
-                getPagedRows().map((row: any, i: number) => (
-                  <TableRow key={i}>
-                    {columns.map((col, i) => {
-                      const { cellProps = {} } = col;
+                '& .MuiTableCell-head': {
+                  position: 'sticky',
+                  top: 0,
+                  zIndex: 2,
+                  overflow: 'hidden',
+                  textOverflow: 'unset',
+                  whiteSpace: 'nowrap',
+                  color: theme.palette.tables?.head?.text ?? theme.palette.text.primary,
+                  background: theme.palette.background.muted ?? theme.palette.background.paper,
+                  width: '100%',
+                  minWidth: 'max-content',
+                },
+                '& .MuiTableHead-root, & .MuiTableRow-root, & .MuiTableBody-root': {
+                  display: 'contents',
+                },
+              })}
+              size="small"
+            >
+              {!noTableHeader && (
+                <TableHead>
+                  <TableRow>
+                    <TableCell ref={headerRef} scope="col">
+                      #
+                    </TableCell>
+                    {columns.map(({ label, header, cellProps = {}, sort }, i) => {
+                      const { className = '', ...otherProps } = cellProps;
                       return (
-                        <TableCell key={`cell_${i}`} {...cellProps}>
-                          {i === 0 && row.color && (
-                            <React.Fragment>
-                              <InlineIcon
-                                icon="mdi:square"
-                                color={row.color}
-                                height="15"
-                                width="15"
-                              />
-                              &nbsp;
-                            </React.Fragment>
+                        <TableCell
+                          key={`tabletitle_${i}`}
+                          className={className}
+                          sx={theme => ({
+                            fontWeight: 'bold',
+                            paddingBottom: theme.spacing(0.5),
+                            ...(sort ? { whiteSpace: 'nowrap' } : {}),
+                          })}
+                          {...otherProps}
+                        >
+                          {header || label}
+                          {sort && (
+                            <ColumnSortButtons
+                              isIncreasingOrder={Boolean(isIncreasingOrder)}
+                              isDefaultSorted={sortColIndex === i}
+                              clickHandler={(isIncreasingOrder: boolean) =>
+                                sortClickHandler(isIncreasingOrder, i)
+                              }
+                            />
                           )}
-                          {'datum' in col ? row[col.datum] : col.getter(row)}
                         </TableCell>
                       );
                     })}
                   </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell style={{ gridColumn: `span ${columns.length}` }}>
-                    <Empty>{t('No data matching the filter criteria.')}</Empty>
-                  </TableCell>
-                </TableRow>
+                </TableHead>
               )}
-            </TableBody>
-          </Table>
-          {filteredData!.length > rowsPerPageOptions[0] && showPagination && (
-            <TablePagination
-              rowsPerPageOptions={rowsPerPageOptions}
-              component="div"
-              count={filteredData!.length}
-              rowsPerPage={rowsPerPage}
-              showFirstButton
-              showLastButton
-              page={page}
-              backIconButtonProps={{
-                'aria-label': 'previous page',
-              }}
-              nextIconButtonProps={{
-                'aria-label': 'next page',
-              }}
-              onPageChange={handleChangePage}
-              onRowsPerPageChange={handleChangeRowsPerPage}
-            />
-          )}
-        </TableContainer>
+              <TableBody>
+                {filteredData.length > 0 ? (
+                  <>
+                    {topPadding > 0 && (
+                      <TableRow aria-hidden="true">
+                        <TableCell
+                          style={{
+                            gridColumn: '1 / -1',
+                            height: topPadding,
+                            padding: 0,
+                            border: 0,
+                          }}
+                        />
+                      </TableRow>
+                    )}
+                    {virtualRows.map(virtualRow => {
+                      const row = filteredData[virtualRow.index];
+                      return (
+                        <TableRow
+                          key={virtualRow.key}
+                          aria-rowindex={virtualRow.index + (noTableHeader ? 1 : 2)}
+                        >
+                          <TableCell ref={virtualizer.measureElement} data-index={virtualRow.index}>
+                            {virtualRow.index + 1}
+                          </TableCell>
+                          {columns.map((col, i) => {
+                            const { cellProps = {} } = col;
+                            return (
+                              <TableCell key={`cell_${i}`} {...cellProps}>
+                                {i === 0 && row.color && (
+                                  <React.Fragment>
+                                    <InlineIcon
+                                      icon="mdi:square"
+                                      color={row.color}
+                                      height="15"
+                                      width="15"
+                                    />
+                                    &nbsp;
+                                  </React.Fragment>
+                                )}
+                                {'datum' in col ? row[col.datum] : col.getter(row)}
+                              </TableCell>
+                            );
+                          })}
+                        </TableRow>
+                      );
+                    })}
+                    {bottomPadding > 0 && (
+                      <TableRow aria-hidden="true">
+                        <TableCell
+                          style={{
+                            gridColumn: '1 / -1',
+                            height: bottomPadding,
+                            padding: 0,
+                            border: 0,
+                          }}
+                        />
+                      </TableRow>
+                    )}
+                  </>
+                ) : (
+                  <TableRow>
+                    <TableCell style={{ gridColumn: `span ${columns.length + 1}` }}>
+                      <Empty>{t('No data matching the filter criteria.')}</Empty>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          {countFooter}
+        </Paper>
       );
     }
   }
