@@ -133,9 +133,9 @@ jobs:
           - arch: x64
             runner: windows-2022
             node-version: 22.x
-          # - arch: arm64
-          #   runner: windows-11-arm
-          #   node-version: 22.x
+          - arch: arm64
+            runner: windows-11-arm
+            node-version: 22.x
     runs-on: ${{ matrix.runner }}
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -340,7 +340,7 @@ jobs:
           Headlamp-portable-linux-{x64,arm64,armv7l}.zip \
           Headlamp-portable-win-{x64,arm64}.zip \
           Headlamp-portable-mac-{x64,arm64}.zip; do
-          test -s "portable/$file"
+          test -s "portable/$file" || { echo "::error::Missing or empty file: portable/$file"; exit 1; }
         done
         if [ "$REF_TYPE" = branch ]; then
           main_sha=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
