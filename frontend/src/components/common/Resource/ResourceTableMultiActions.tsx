@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import Grid from '@mui/material/Grid';
+import Box from '@mui/material/Box';
 import { MRT_TableInstance } from 'material-react-table';
 import { useCallback } from 'react';
 import { KubeObject } from '../../../lib/k8s/KubeObject';
@@ -41,20 +41,14 @@ export default function ResourceTableMultiActions<RowItem extends Record<string,
   }, [table]);
 
   return (
-    <Grid container spacing={2}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
       {scalableItems.length > 0 && (
-        <Grid item>
-          <ScaleMultipleButton items={scalableItems} afterConfirm={afterConfirm} />
-        </Grid>
+        <ScaleMultipleButton items={scalableItems} afterConfirm={afterConfirm} />
       )}
       {restartableItems.length > 0 && (
-        <Grid item>
-          <RestartMultipleButton items={restartableItems} afterConfirm={afterConfirm} />
-        </Grid>
+        <RestartMultipleButton items={restartableItems} afterConfirm={afterConfirm} />
       )}
-      <Grid item>
-        <DeleteMultipleButton items={items} afterConfirm={afterConfirm} />
-      </Grid>
-    </Grid>
+      <DeleteMultipleButton items={items} afterConfirm={afterConfirm} />
+    </Box>
   );
 }

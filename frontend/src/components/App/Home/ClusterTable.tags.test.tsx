@@ -406,8 +406,7 @@ describe('ClusterTable tags', () => {
     localStorage.setItem('table_group_by.home-clusters', JSON.stringify('environment'));
     renderTable();
 
-    // MRT opens its banner while grouping, which holds the "View Clusters" action.
-    expect(screen.getByRole('button', { name: 'View Clusters', hidden: true })).not.toBeVisible();
+    expect(screen.queryByRole('button', { name: 'View Clusters' })).not.toBeInTheDocument();
 
     const prodRow = screen
       .getAllByRole('row')
@@ -426,7 +425,7 @@ describe('ClusterTable tags', () => {
     expect(screen.getByRole('button', { name: 'View Clusters' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'environment=production (2)' }));
 
-    expect(screen.getByRole('button', { name: 'View Clusters', hidden: true })).not.toBeVisible();
+    expect(screen.queryByRole('button', { name: 'View Clusters' })).not.toBeInTheDocument();
   });
 
   it('keeps selected clusters in the View Clusters action without pagination', async () => {
@@ -471,7 +470,7 @@ describe('ClusterTable tags', () => {
       </ThemeProvider>
     );
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'View Clusters', hidden: true })).not.toBeVisible()
+      expect(screen.queryByRole('button', { name: 'View Clusters' })).not.toBeInTheDocument()
     );
   });
 
@@ -484,7 +483,7 @@ describe('ClusterTable tags', () => {
 
     expect(bodyEntries()).toEqual(['in-cluster']);
     expect(within(clusterRow('in-cluster')).getByRole('checkbox')).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'View Clusters', hidden: true })).not.toBeVisible();
+    expect(screen.queryByRole('button', { name: 'View Clusters' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Filter by environment=staging' }));
     expect(bodyEntries()).toHaveLength(CLUSTERS.length);

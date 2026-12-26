@@ -15,7 +15,8 @@
  */
 
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import reducers from '../../redux/reducers/reducers';
 import { TestContext } from '../../test';
@@ -30,6 +31,10 @@ vi.mock('./useSidebarItems', () => ({
 vi.mock('../../lib/router', () => ({
   getRoute: vi.fn().mockReturnValue(undefined),
   createRouteURL: vi.fn().mockReturnValue('/mock-path'),
+}));
+
+vi.mock('../../lib/router/getRoute', () => ({
+  getRoute: (name: string) => (name === 'workloads' ? {} : undefined),
 }));
 
 describe('NavigationTabs', () => {
@@ -127,5 +132,71 @@ describe('NavigationTabs', () => {
     const navigation = screen.getByRole('navigation', { name: 'Main Navigation' });
     expect(navigation).toHaveStyle({ position: 'sticky', top: '0px' });
     expect(within(navigation).getAllByRole('tablist')).toHaveLength(2);
+  });
+
+  const workloads = {
+    name: 'workloads',
+    label: 'Workloads',
+    url: '/workloads',
+    subList: [
+      { name: 'workloadDashboard', label: 'Overview', url: '/workloads/dashboard' },
+      { name: 'Pods', label: 'Pods', url: '/pods' },
+      { name: 'Deployments', label: 'Deployments', url: '/deployments' },
+    ],
+  };
+
+  it.each([
+    ['workloads', 'Workloads'],
+    ['workloadDashboard', 'Overview'],
+    ['Pods', 'Pods'],
+  ])('shows Overview before Workloads with %s selected', (selectedItem, selectedLabel) => {
+    vi.mocked(useSidebarItems).mockReturnValue([workloads]);
+    render(
+      <TestContext store={mockStore(selectedItem)}>
+        <NavigationTabs />
+      </TestContext>
+    );
+
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+      'Overview',
+      'Workloads',
+      'Pods',
+      'Deployments',
+    ]);
+    expect(screen.getByRole('tab', { name: selectedLabel })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+  });
+
+  it('keeps the original destinations after swapping the tabs', () => {
+    vi.mocked(useSidebarItems).mockReturnValue([workloads]);
+    function LocationProbe() {
+      return <output>{useLocation().pathname}</output>;
+    }
+    render(
+      <TestContext store={mockStore('Pods')}>
+        <NavigationTabs />
+        <LocationProbe />
+      </TestContext>
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(screen.getByText('/workloads/dashboard')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Workloads' }));
+    expect(screen.getByText('/workloads')).toBeInTheDocument();
+  });
+
+  it('does not reorder workloads when the overview is hidden', () => {
+    vi.mocked(useSidebarItems).mockReturnValue([
+      { ...workloads, subList: [{ ...workloads.subList[0], hide: true }, workloads.subList[1]] },
+    ]);
+    render(
+      <TestContext store={mockStore('workloads')}>
+        <NavigationTabs />
+      </TestContext>
+    );
+
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Workloads', 'Pods']);
   });
 });

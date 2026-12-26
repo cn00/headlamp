@@ -217,6 +217,8 @@ export interface ResourceTableProps<RowItem> {
   emptyActions?: ReactNode;
   /** Content displayed beside the table toolbar controls. */
   toolbarContent?: ReactNode;
+  /** Title displayed on the left side of the table toolbar. */
+  toolbarTitle?: ReactNode;
   /** Keep top-level list controls visible while the page scrolls. */
   stickyPageHeader?: boolean;
 }
@@ -422,6 +424,7 @@ function ResourceTableContent<RowItem extends KubeObject>(props: ResourceTablePr
     watchErrors,
     emptyActions,
     toolbarContent,
+    toolbarTitle,
     stickyPageHeader,
     hasCompleteSnapshot,
     hasMore,
@@ -849,7 +852,8 @@ function ResourceTableContent<RowItem extends KubeObject>(props: ResourceTablePr
         remainingItemCount={remainingItemCount}
         onLoadMore={onLoadMore}
         enableFullScreenToggle={false}
-        renderTopToolbarCustomActions={toolbarContent ? () => toolbarContent : undefined}
+        renderTopToolbarCustomActions={toolbarTitle ? () => toolbarTitle : undefined}
+        renderAdditionalToolbarActions={toolbarContent ? () => toolbarContent : undefined}
         enableFacetedValues={enableFacetedValues}
         enableRowSelection={wrappedEnableRowSelection}
         renderRowSelectionToolbar={renderRowSelectionToolbar}

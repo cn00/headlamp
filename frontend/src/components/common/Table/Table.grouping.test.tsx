@@ -231,6 +231,65 @@ describe('Table grouping with scrolling and selection', () => {
     expect(screen.getByRole('status', { name: 'translation|Count' })).toHaveTextContent('16');
   });
 
+  it('shows selected rows in the count and keeps actions in the toolbar', () => {
+    renderTable({
+      enableRowSelection: true,
+      renderRowSelectionToolbar: () => <button>Delete selected</button>,
+    });
+
+    fireEvent.click(checkboxFor('bravo'));
+    expect(screen.getByRole('status', { name: 'translation|Count' })).toHaveTextContent('1 / 3');
+    expect(screen.queryByText(/row\(s\) selected/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete selected' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Show/Hide filters' })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(checkboxFor('bravo')).not.toBeChecked();
+    expect(screen.getByRole('status', { name: 'translation|Count' })).toHaveTextContent('Count: 3');
+    expect(screen.queryByRole('button', { name: 'Delete selected' })).not.toBeInTheDocument();
+  });
+
+  it('preserves an explicitly customized toolbar alert', () => {
+    renderTable({
+      enableRowSelection: true,
+      renderToolbarAlertBannerContent: () => <span>Custom selection alert</span>,
+    });
+
+    fireEvent.click(checkboxFor('bravo'));
+    expect(screen.getByText('Custom selection alert')).toBeVisible();
+  });
+
+  it('still shows an explicitly requested toolbar alert', () => {
+    renderTable({
+      state: {
+        grouping: ['team'],
+        columnVisibility: { team: false },
+        showAlertBanner: true,
+      },
+    });
+
+    expect(screen.getByRole('alert')).toBeVisible();
+  });
+
+  it('counts selected rows hidden by a filter or collapsed group', () => {
+    renderTable({
+      enableRowSelection: true,
+      initialState: { expanded: true, rowSelection: { '0': true, '2': true } },
+      state: {
+        grouping: ['team'],
+        columnVisibility: { team: false },
+        columnFilters: [{ id: 'name', value: 'bravo' }],
+      },
+    });
+
+    expect(screen.getByRole('status', { name: 'translation|Count' })).toHaveTextContent(
+      '2 / 1 / 3'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(checkboxFor('bravo')).not.toBeChecked();
+    expect(screen.getByRole('status', { name: 'translation|Count' })).toHaveTextContent('1 / 3');
+  });
+
   it('collapses a group after scrolling replaces pagination', () => {
     renderTable({ data: largeData, initialPage: 2 });
 

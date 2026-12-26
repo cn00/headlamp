@@ -24,6 +24,7 @@ import { BackLinkProps } from '../BackLink';
 import { CreateResourceButton } from '../CreateResourceButton';
 import SectionBox from '../SectionBox';
 import SectionFilterHeader, { SectionFilterHeaderProps } from '../SectionFilterHeader';
+import SectionHeader from '../SectionHeader';
 import { EmptyStateActions } from './EmptyStateActions';
 import ResourceTable, { ResourceTableProps } from './ResourceTable';
 
@@ -66,8 +67,7 @@ export default function ResourceListView(
   const { title, children, backLink, headerProps, ...tableProps } = props;
   const { isOpen } = useSidebarInfo();
   const match = useRouteMatch<Record<string, string>>();
-  const isListRoute =
-    !!match && Object.keys(match.params).every(param => param === 'cluster');
+  const isListRoute = !!match && Object.keys(match.params).every(param => param === 'cluster');
   const withNamespaceFilter = 'resourceClass' in props && props.resourceClass?.isNamespaced;
   const resourceClass = (props as ResourceListViewWithResourceClassProps<any>)
     .resourceClass as KubeObjectClass;
@@ -108,11 +108,11 @@ export default function ResourceListView(
       tableProps.emptyActions
     );
 
-  const header =
-    typeof title === 'string' ? (
-      <SectionFilterHeader
+  const listTitle =
+    isListRoute && typeof title === 'string' ? (
+      <SectionHeader
         title={
-          isListRoute && !isOpen ? (
+          !isOpen ? (
             <Box component="span" sx={visuallyHidden}>
               {title}
             </Box>
@@ -120,8 +120,21 @@ export default function ResourceListView(
             title
           )
         }
+        subtitle={headerProps?.subtitle}
+        headerStyle={headerProps?.headerStyle}
+        titleSideActionsOnRight
+        noPadding
+      />
+    ) : isListRoute ? (
+      title
+    ) : undefined;
+  const header =
+    typeof title === 'string' ? (
+      <SectionFilterHeader
+        title={isListRoute ? null : title}
         titleSideActions={headerProps?.titleSideActions || createActions}
         {...headerProps}
+        subtitle={isListRoute ? undefined : headerProps?.subtitle}
         titleSideActionsOnRight={isListRoute}
         noPadding={isListRoute || headerProps?.noPadding}
         noNamespaceFilter={noNamespaceFilter}
@@ -131,13 +144,11 @@ export default function ResourceListView(
     );
 
   return (
-    <SectionBox
-      backLink={backLink}
-      title={isListRoute ? undefined : header}
-    >
+    <SectionBox backLink={backLink} title={isListRoute ? undefined : header}>
       <ResourceTable
         {...tableProps}
-        toolbarContent={isListRoute ? header : undefined}
+        toolbarTitle={listTitle}
+        toolbarContent={isListRoute && typeof title === 'string' ? header : undefined}
         stickyPageHeader={isListRoute}
         emptyActions={emptyActions}
         noNamespaceFilter={noNamespaceFilter}

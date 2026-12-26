@@ -208,7 +208,7 @@ export function GlobalSearch({ isIconButton }: { isIconButton?: boolean }) {
               left: 0,
               right: 0,
               background: theme.palette.navbar.background,
-              zIndex: 1,
+              zIndex: 2,
             }
           : {}),
       }}

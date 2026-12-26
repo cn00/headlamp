@@ -211,6 +211,29 @@ WorkloadsParentSelected.args = {
 };
 WorkloadsParentSelected.storyName = 'Workloads View (Parent Selected)';
 
+export const WorkloadsOverviewFirst = Template.bind({});
+WorkloadsOverviewFirst.args = {
+  mockSidebarState: {
+    selected: {
+      item: 'workloads',
+      sidebar: DefaultSidebars.IN_CLUSTER,
+    },
+    isSidebarOpen: false,
+    entries: {
+      workloads: mockClusterSidebarEntries.workloads,
+      workloadDashboard: {
+        name: 'workloadDashboard',
+        label: 'Overview',
+        parent: 'workloads',
+        url: '/workloads/dashboard',
+        sidebar: DefaultSidebars.IN_CLUSTER,
+      },
+      Pods: mockClusterSidebarEntries.Pods,
+      Deployments: mockClusterSidebarEntries.Deployments,
+    },
+  },
+};
+
 export const WorkloadsChildSelected = Template.bind({});
 WorkloadsChildSelected.args = {
   mockSidebarState: {

@@ -102,6 +102,76 @@ test('virtualizes a large table with variable-height rows', async ({ page }) => 
   }
 });
 
+test('keeps a split activity above the sticky list toolbar', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (
+        /\/clusters\/minikube\/api\/v1\/pods(?:\?|$)/.test(url) &&
+        (!init?.method || init.method === 'GET')
+      ) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              kind: 'PodList',
+              metadata: { resourceVersion: '1' },
+              items: [
+                {
+                  apiVersion: 'v1',
+                  kind: 'Pod',
+                  metadata: { name: 'test-pod', namespace: 'default', uid: 'test-pod' },
+                  spec: { containers: [] },
+                  status: { phase: 'Running' },
+                },
+              ],
+            }),
+            { headers: { 'Content-Type': 'application/json' } }
+          )
+        );
+      }
+      return originalFetch(input, init);
+    };
+  });
+  await page.goto('/iframe.html?id=app-layout--with-split-activity&viewMode=story');
+  const drawer = page.getByRole('complementary', { name: 'Test details' });
+  await expect(drawer).toBeVisible();
+  const searchButton = page.locator('main').getByRole('button', { name: 'Show/Hide search' });
+  await expect(searchButton).toBeAttached();
+  await searchButton.dispatchEvent('click');
+  const search = page.locator('#table-search-field');
+  await expect(search).toBeVisible();
+
+  const overlap = await page.evaluate(() => {
+    const input = document.querySelector('#table-search-field')!;
+    const surface = document.querySelector('[aria-label="Test details"] > div')!;
+    const toolbar = input.getBoundingClientRect();
+    const drawerBounds = surface.getBoundingClientRect();
+    const left = Math.max(toolbar.left, drawerBounds.left);
+    const right = Math.min(toolbar.right, drawerBounds.right);
+    const top = Math.max(toolbar.top, drawerBounds.top);
+    const bottom = Math.min(toolbar.bottom, drawerBounds.bottom);
+    if (left >= right || top >= bottom) return { overlaps: false, drawerOnTop: false };
+    const front = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return { overlaps: true, drawerOnTop: surface.contains(front) };
+  });
+  expect(overlap).toEqual({ overlaps: true, drawerOnTop: true });
+
+  const close = drawer.getByRole('button', { name: 'Close', exact: true });
+  await expect(close).toBeVisible();
+  expect(
+    await close.evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      const front = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      return button.contains(front);
+    })
+  ).toBe(true);
+  await drawer.getByRole('button', { name: 'Close test activity' }).click();
+  await expect(drawer).not.toBeVisible();
+  await search.fill('test');
+});
+
 test('loads further pods by scrolling and enables select-all only after completion', async ({
   page,
 }) => {
@@ -167,6 +237,10 @@ test('loads further pods by scrolling and enables select-all only after completi
   const count = page.getByRole('status', { name: 'Count' });
   const selectAll = table.getByRole('checkbox', { name: 'Toggle select all' });
   await expect(count).toContainText('35 of ~40', { timeout: 60_000 });
+  const expandSidebar = page.getByRole('button', { name: 'Expand sidebar' }).first();
+  if (await expandSidebar.isVisible()) await expandSidebar.click();
+  const title = page.locator('main').getByRole('heading', { name: 'Pods', level: 1 });
+  await expect(title).toBeVisible();
   await expect(selectAll).toBeDisabled();
   const bounds = await scrollArea.evaluate(element => {
     const main = element.closest('main')!;
@@ -203,4 +277,53 @@ test('loads further pods by scrolling and enables select-all only after completi
   await expect(
     table.getByRole('row', { name: /batch-pod-39/ }).getByRole('checkbox')
   ).toBeChecked();
+  await expect(count).toHaveText('Count: 11 / 11 / 40');
+  const clearSelection = page.getByRole('button', { name: 'Clear selection' });
+  const deleteItems = page.getByRole('button', { name: 'Delete items' });
+  const filterButton = page.getByRole('button', { name: 'Show/Hide filters' });
+  const searchButton = page.getByRole('button', { name: 'Show/Hide search' });
+  const searchInput = page.locator('#table-search-field');
+  const createButton = page.getByRole('button', { name: 'Create Pod' });
+  await expect(deleteItems).toBeVisible();
+  await expect(filterButton).toBeVisible();
+  await expect(createButton).toBeVisible();
+  const clearBounds = await clearSelection.boundingBox();
+  const deleteBounds = await deleteItems.boundingBox();
+  const filterBounds = await filterButton.boundingBox();
+  const searchButtonBounds = await searchButton.boundingBox();
+  const searchInputBounds = await searchInput.boundingBox();
+  const createBounds = await createButton.boundingBox();
+  const headerBounds = await table.getByRole('columnheader').first().boundingBox();
+  const titleBounds = await title.boundingBox();
+  expect(clearBounds).not.toBeNull();
+  expect(deleteBounds).not.toBeNull();
+  expect(filterBounds).not.toBeNull();
+  expect(searchButtonBounds).not.toBeNull();
+  expect(searchInputBounds).not.toBeNull();
+  expect(createBounds).not.toBeNull();
+  expect(headerBounds).not.toBeNull();
+  expect(titleBounds).not.toBeNull();
+  expect(Math.abs(titleBounds!.x - headerBounds!.x)).toBeLessThan(20);
+  expect(titleBounds!.x + titleBounds!.width).toBeLessThan(searchInputBounds!.x);
+  expect(searchInputBounds!.x + searchInputBounds!.width).toBeLessThan(searchButtonBounds!.x);
+  expect(searchButtonBounds!.x + searchButtonBounds!.width).toBeLessThanOrEqual(createBounds!.x);
+  expect(createBounds!.x).toBeLessThan(clearBounds!.x);
+  expect(Math.abs(clearBounds!.y - deleteBounds!.y)).toBeLessThan(3);
+  expect(Math.abs(clearBounds!.y - filterBounds!.y)).toBeLessThan(3);
+  expect(clearBounds!.y + clearBounds!.height).toBeLessThanOrEqual(headerBounds!.y + 1);
+  await deleteItems.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await clearSelection.hover();
+  await expect(page.getByRole('tooltip', { name: 'Clear selection' })).toBeVisible();
+  await expect(clearSelection.locator('svg')).toHaveCount(1);
+  await clearSelection.click();
+  await expect(count).toHaveText('Count: 11 / 40');
+  await expect(selectAll).not.toBeChecked();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await searchButton.click();
+  await expect(searchInput).not.toBeVisible();
+  await page.getByRole('button', { name: 'Shrink sidebar' }).first().click();
+  await expect(title.locator('span')).toHaveCSS('position', 'absolute');
 });

@@ -178,12 +178,15 @@ describe('ResourceListView', () => {
         <ResourceListView title="Pods" data={[]} columns={[]} />
       </TestContext>
     );
-    expect(isValidElement(lastSectionFilterHeaderPropsHolder.current.title)).toBe(true);
+    expect(isValidElement(lastResourceTablePropsHolder.current.toolbarTitle.props.title)).toBe(
+      true
+    );
+    expect(lastSectionFilterHeaderPropsHolder.current.title).toBeNull();
 
     act(() => {
       store.dispatch(setWhetherSidebarOpen(true));
     });
-    expect(lastSectionFilterHeaderPropsHolder.current.title).toBe('Pods');
+    expect(lastResourceTablePropsHolder.current.toolbarTitle.props.title).toBe('Pods');
     localStorage.removeItem('sidebar');
   });
 
@@ -195,6 +198,7 @@ describe('ResourceListView', () => {
       </TestContext>
     );
     expect(lastResourceTablePropsHolder.current.stickyPageHeader).toBe(true);
+    expect(lastResourceTablePropsHolder.current.toolbarTitle.props.title).toBeDefined();
     expect(lastSectionFilterHeaderPropsHolder.current.titleSideActionsOnRight).toBe(true);
 
     unmount();
@@ -207,7 +211,26 @@ describe('ResourceListView', () => {
       </TestContext>
     );
     expect(lastResourceTablePropsHolder.current.stickyPageHeader).toBe(false);
+    expect(lastResourceTablePropsHolder.current.toolbarTitle).toBeUndefined();
     expect(lastSectionFilterHeaderPropsHolder.current.titleSideActionsOnRight).toBe(false);
+  });
+
+  it('keeps the subtitle with the title and header actions in the toolbar', () => {
+    const action = <button>Refresh</button>;
+    render(
+      <TestContext routerMap={{ cluster: 'test' }} urlPrefix="/c">
+        <ResourceListView
+          title="Pods"
+          data={[]}
+          columns={[]}
+          headerProps={{ subtitle: 'Workloads', actions: [action] }}
+        />
+      </TestContext>
+    );
+
+    expect(lastResourceTablePropsHolder.current.toolbarTitle.props.subtitle).toBe('Workloads');
+    expect(lastSectionFilterHeaderPropsHolder.current.subtitle).toBeUndefined();
+    expect(lastSectionFilterHeaderPropsHolder.current.actions).toEqual([action]);
   });
 });
 

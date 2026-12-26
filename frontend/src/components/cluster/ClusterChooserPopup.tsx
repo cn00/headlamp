@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
+import ArrowDropUpIcon from '@mui/icons-material/ArrowDropUp';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
 import ListItemText from '@mui/material/ListItemText';
 import ListSubheader from '@mui/material/ListSubheader';
 import MenuItem from '@mui/material/MenuItem';
@@ -88,6 +91,8 @@ export interface ChooserPopupPros {
   anchor: HTMLElement | null;
   /** Callback to be called when the popup is closed. */
   onClose?: (() => void) | null;
+  /** Show the search field over the default toolbar button. */
+  inlineSearch?: boolean;
 }
 
 /** A popup that allows the user to choose a cluster.
@@ -96,7 +101,7 @@ export interface ChooserPopupPros {
  */
 function ClusterChooserPopup(props: ChooserPopupPros) {
   const { t } = useTranslation(['translation']);
-  const { anchor, onClose, ...otherProps } = props;
+  const { anchor, onClose, inlineSearch = false, ...otherProps } = props;
   const [filter, setFilter] = React.useState('');
   const clusters = useClustersConf();
   const { sources, getLabel } = useClusterPresentation();
@@ -255,50 +260,104 @@ function ClusterChooserPopup(props: ChooserPopupPros) {
     return null;
   }
 
+  const showInlineSearch = inlineSearch && !isSmallScreen;
+  const searchField = (
+    <TextField
+      label={inlineSearch ? undefined : t('Choose cluster')}
+      id="cluster-chooser-filter"
+      placeholder={t('translation|Name')}
+      variant={inlineSearch ? 'standard' : 'outlined'}
+      size="small"
+      fullWidth
+      InputLabelProps={{ shrink: true }}
+      onChange={e => setFilter(e.target.value)}
+      inputRef={focusedRef}
+      onKeyDown={onKeyDown}
+      inputProps={
+        inlineSearch
+          ? {
+              'aria-label': t('Choose cluster'),
+              'aria-controls': 'cluster-chooser-list',
+              'aria-haspopup': 'listbox',
+              ...activeDescendantProp,
+            }
+          : undefined
+      }
+      InputProps={
+        inlineSearch
+          ? {
+              disableUnderline: true,
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton aria-label={t('Close')} onClick={handleClose} size="small">
+                    <ArrowDropUpIcon />
+                  </IconButton>
+                </InputAdornment>
+              ),
+              sx: {
+                fontSize: '0.875rem',
+                fontWeight: 500,
+                color: showInlineSearch
+                  ? theme.palette.navbar.color ??
+                    theme.palette.getContrastText(theme.palette.navbar.background)
+                  : theme.palette.text.primary,
+              },
+            }
+          : { 'aria-owns': 'cluster-chooser-list', 'aria-haspopup': 'listbox' }
+      }
+      {...(inlineSearch ? {} : activeDescendantProp)}
+    />
+  );
+
   return (
     <Popover
       open={!!anchor}
       anchorEl={isSmallScreen ? null : anchor}
       onClose={handleClose}
       anchorOrigin={{
-        vertical: 'top',
-        horizontal: isSmallScreen ? 'center' : 'left',
+        vertical: showInlineSearch ? 'bottom' : 'top',
+        horizontal: isSmallScreen ? 'center' : showInlineSearch ? 'right' : 'left',
       }}
       transformOrigin={{
         vertical: isSmallScreen ? 'center' : 'top',
-        horizontal: isSmallScreen ? 'center' : 'left',
+        horizontal: isSmallScreen ? 'center' : showInlineSearch ? 'right' : 'left',
       }}
-      aria-labelledby="chooser-dialog-title"
+      aria-label={inlineSearch ? t('Choose cluster') : undefined}
+      aria-labelledby={inlineSearch ? undefined : 'chooser-dialog-title'}
       aria-busy={clusters === null}
-      sx={{
-        marginTop: '-5px',
-      }}
+      PaperProps={showInlineSearch ? { sx: { overflow: 'visible' } } : undefined}
+      sx={showInlineSearch ? undefined : { marginTop: '-5px' }}
       {...otherProps}
     >
       <Box p={2} pb={1}>
-        <TextField
-          label={t('Choose cluster')}
-          id="cluster-chooser-filter"
-          placeholder={t('translation|Name')}
-          variant="outlined"
-          size="small"
-          fullWidth
-          InputLabelProps={{ shrink: true }}
-          onChange={e => setFilter(e.target.value)}
-          inputRef={focusedRef}
-          onKeyDown={onKeyDown}
-          InputProps={{
-            'aria-owns': 'cluster-chooser-list',
-            'aria-haspopup': 'listbox',
-          }}
-          {...activeDescendantProp}
-        />
+        {showInlineSearch ? (
+          <Box
+            sx={{
+              position: 'absolute',
+              bottom: '100%',
+              right: 0,
+              width: '15rem',
+              height: anchor.getBoundingClientRect().height,
+              boxSizing: 'border-box',
+              display: 'flex',
+              alignItems: 'center',
+              px: 1,
+              borderRadius: 1,
+              backgroundColor: theme.palette.navbar.background,
+            }}
+          >
+            {searchField}
+          </Box>
+        ) : (
+          searchField
+        )}
         <MenuList
           id="cluster-chooser-list"
           role="listbox"
           // A listbox is an ARIA input field, so it needs its own name: reuse
           // the filter field's label.
-          aria-labelledby="cluster-chooser-filter-label"
+          aria-label={inlineSearch ? t('Choose cluster') : undefined}
+          aria-labelledby={inlineSearch ? undefined : 'cluster-chooser-filter-label'}
           tabIndex={0}
           sx={{
             width: '280px',

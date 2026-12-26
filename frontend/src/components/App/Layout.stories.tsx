@@ -24,6 +24,7 @@ import { setConfig } from '../../redux/configSlice';
 import reducers from '../../redux/reducers/reducers';
 import globalStore from '../../redux/stores/store';
 import { API_BASE, TestContext } from '../../test';
+import { activitySlice } from '../activity/activitySlice';
 import Layout from './Layout';
 import { applyBackendThemeConfig } from './themeSlice';
 
@@ -46,14 +47,39 @@ function createLayoutStore(themeConfigReady = true, clusters: string[] = []) {
   return store;
 }
 
-function ClusterRouteContext({ cluster, children }: { cluster: string; children: ReactNode }) {
+function ClusterRouteContext({
+  cluster,
+  children,
+  withSplitActivity = false,
+}: {
+  cluster: string;
+  children: ReactNode;
+  withSplitActivity?: boolean;
+}) {
   const fixture = useMemo(() => {
     const previousClusters = globalStore.getState().config.clusters;
     const selectedClusters = cluster.split('+');
     const clusters = clusterConfigs(selectedClusters);
     globalStore.dispatch(setConfig({ clusters }));
-    return { store: createLayoutStore(true, selectedClusters), previousClusters };
-  }, [cluster]);
+    const store = createLayoutStore(true, selectedClusters);
+    if (withSplitActivity) {
+      const id = 'storybook-split-activity';
+      store.dispatch(
+        activitySlice.actions.launchActivity({
+          id,
+          kind: 'details',
+          title: 'Test details',
+          location: 'split-right',
+          content: (
+            <button onClick={() => store.dispatch(activitySlice.actions.close(id))}>
+              Close test activity
+            </button>
+          ),
+        })
+      );
+    }
+    return { store, previousClusters };
+  }, [cluster, withSplitActivity]);
   useLayoutEffect(() => {
     const previousURL = window.location.href;
     const previousState = window.history.state;
@@ -208,6 +234,19 @@ WithClusterRoute.parameters = {
       story: 'Layout when viewing a specific cluster route (e.g., /c/minikube/pods).',
     },
   },
+};
+
+export const WithSplitActivity = Template.bind({});
+WithSplitActivity.decorators = [
+  Story => (
+    <ClusterRouteContext cluster="minikube" withSplitActivity>
+      <Story />
+    </ClusterRouteContext>
+  ),
+];
+WithSplitActivity.parameters = {
+  msw: { handlers: [...browserClusterRequestHandlers, ...layoutRequestHandlers] },
+  storyshots: { disable: true },
 };
 
 export const LoadingState = Template.bind({});

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import Button from '@mui/material/Button';
 import { alpha } from '@mui/system';
 import React, { ReactElement } from 'react';
@@ -27,6 +28,7 @@ export interface ClusterChooserProps {
   selectedClusters?: string[];
   icon?: string;
   accentColor?: string;
+  open?: boolean;
 }
 export type ClusterChooserType =
   | React.ComponentType<ClusterChooserProps>
@@ -34,7 +36,7 @@ export type ClusterChooserType =
   | null;
 
 const ClusterChooser = React.forwardRef(function ClusterChooser(
-  { clickHandler, cluster, selectedClusters, icon, accentColor }: ClusterChooserProps,
+  { clickHandler, cluster, selectedClusters, icon, accentColor, open }: ClusterChooserProps,
   ref: React.Ref<HTMLButtonElement>
 ) {
   const { t } = useTranslation();
@@ -62,6 +64,9 @@ const ClusterChooser = React.forwardRef(function ClusterChooser(
       size="large"
       color="secondary"
       onClick={clickHandler}
+      aria-haspopup="listbox"
+      aria-expanded={!!open}
+      endIcon={<ArrowDropDownIcon />}
       sx={theme => ({
         background: theme.palette.navbar.background,
         color: theme.palette.navbar.color,
@@ -69,7 +74,9 @@ const ClusterChooser = React.forwardRef(function ClusterChooser(
           background: alpha(theme.palette.navbar.color, 0.07),
         },
         textTransform: 'none',
-        padding: '6px 22px',
+        padding: '6px 8px',
+        width: open ? { xs: 'auto', sm: '15rem' } : undefined,
+        '& .MuiButton-endIcon': { marginLeft: '4px', marginRight: 0 },
       })}
       ref={ref}
     >

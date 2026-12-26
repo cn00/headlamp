@@ -17,7 +17,6 @@
 import { Icon } from '@iconify/react';
 import { Tooltip } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
-import Box from '@mui/material/Box';
 import Checkbox from '@mui/material/Checkbox';
 import { useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
@@ -54,7 +53,9 @@ export function PureNamespacesAutocomplete({
   const theme = useTheme();
   const { t } = useTranslation(['glossary', 'translation']);
   const [namespaceInput, setNamespaceInput] = React.useState<string>('');
+  const [isOpen, setIsOpen] = React.useState(false);
   const maxNamespacesChars = 12;
+  const selectedNamespaces = [...filter.namespaces.values()].reverse();
 
   const onInputChange = (event: object, value: string, reason: string) => {
     // For some reason, the AutoComplete component resets the text after a short
@@ -77,13 +78,48 @@ export function PureNamespacesAutocomplete({
       autoComplete
       openOnFocus
       disableCloseOnSelect
+      open={isOpen}
+      onOpen={() => setIsOpen(true)}
+      onClose={() => setIsOpen(false)}
+      onClickCapture={event => {
+        if (
+          !isOpen &&
+          selectedNamespaces.length > 0 &&
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        ) {
+          setIsOpen(true);
+          event.currentTarget.querySelector('input')?.focus();
+        }
+      }}
       options={namespaceNames}
       onChange={onChange}
       onInputChange={onInputChange}
       inputValue={namespaceInput}
       // We reverse the namespaces so the last chosen appear as the first in the label. This
       // is useful since the label is ellipsized and this we get to see it change.
-      value={[...filter.namespaces.values()].reverse()}
+      value={selectedNamespaces}
+      slotProps={{ popper: { placement: 'bottom-start', sx: { minWidth: '15rem' } } }}
+      sx={{
+        width: isOpen ? '15rem' : selectedNamespaces.length > 0 ? 'max-content' : '17ch',
+        borderRadius: 1,
+        '&:hover': { backgroundColor: theme.palette.action.hover },
+        '&.Mui-focused': { backgroundColor: theme.palette.action.focus },
+        '&& .MuiAutocomplete-inputRoot': {
+          padding: '6px 0 6px 8px',
+          paddingRight: `${isOpen && selectedNamespaces.length > 0 ? 56 : 32}px !important`,
+          fontSize: '0.875rem',
+          fontWeight: 500,
+        },
+        '& .MuiAutocomplete-clearIndicator': { display: isOpen ? undefined : 'none' },
+        '& .MuiAutocomplete-input': {
+          minWidth: '0 !important',
+          ...(selectedNamespaces.length > 0 && !isOpen
+            ? { width: '1px !important', padding: '0 !important', opacity: 0, flexGrow: 0 }
+            : {}),
+        },
+        '& input::placeholder': { color: 'inherit', opacity: 1 },
+      }}
       renderOption={(props, option, { selected }) => (
         <li {...props} key={props.key}>
           <Checkbox
@@ -118,7 +154,7 @@ export function PureNamespacesAutocomplete({
         });
 
         return (
-          <Typography style={{ overflowWrap: 'anywhere' }} ml={1}>
+          <Typography variant="body2" sx={{ fontWeight: 500, whiteSpace: 'nowrap' }}>
             {namespacesToShow.length > maxNamespacesChars
               ? namespacesToShow.slice(0, maxNamespacesChars) + '…'
               : namespacesToShow}
@@ -144,18 +180,14 @@ export function PureNamespacesAutocomplete({
         );
       }}
       renderInput={params => (
-        <Box width="15rem">
-          <TextField
-            {...params}
-            variant="outlined"
-            size="small"
-            label={t('Namespaces')}
-            fullWidth
-            InputLabelProps={{ shrink: true }}
-            style={{ marginTop: 0 }}
-            placeholder={[...filter.namespaces.values()].length > 0 ? '' : t('Filter')}
-          />
-        </Box>
+        <TextField
+          {...params}
+          variant="standard"
+          size="small"
+          InputProps={{ ...params.InputProps, disableUnderline: true }}
+          inputProps={{ ...params.inputProps, 'aria-label': t('Namespaces') }}
+          placeholder={selectedNamespaces.length > 0 ? '' : t('translation|All namespaces')}
+        />
       )}
     />
   );

@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
-import { render, screen, within } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { setRecentCluster } from '../../helpers/recentClusters';
+import { createMuiTheme } from '../../lib/themes';
 import { TestContext } from '../../test';
 import ClusterChooserPopup from './ClusterChooserPopup';
 
@@ -50,4 +53,32 @@ it('keeps the recent-cluster divider out of the listbox accessibility tree', () 
   const listbox = screen.getByRole('listbox', { name: 'Choose cluster' });
   expect(within(listbox).getAllByRole('option')).toHaveLength(2);
   expect(within(listbox).queryByRole('separator')).not.toBeInTheDocument();
+});
+
+it('keeps inline search and cluster options accessible and filterable', () => {
+  const onClose = vi.fn();
+  function LocationProbe() {
+    return <span>{useLocation().pathname}</span>;
+  }
+
+  render(
+    <TestContext routerMap={{ cluster: 'cluster0' }} urlPrefix="/c">
+      <ThemeProvider theme={createMuiTheme({ name: 'light', base: 'light' })}>
+        <LocationProbe />
+        <ClusterChooserPopup anchor={document.body} onClose={onClose} inlineSearch />
+      </ThemeProvider>
+    </TestContext>
+  );
+
+  const search = screen.getByRole('textbox', { name: 'Choose cluster' });
+  const listbox = screen.getByRole('listbox', { name: 'Choose cluster' });
+  expect(search).toHaveAttribute('aria-controls', 'cluster-chooser-list');
+  fireEvent.change(search, { target: { value: 'cluster1' } });
+  expect(within(listbox).getAllByRole('option')).toHaveLength(1);
+  expect(within(listbox).getByRole('option')).toHaveTextContent('cluster1');
+  fireEvent.keyDown(search, { key: 'ArrowDown' });
+  expect(search).toHaveAttribute('aria-activedescendant', 'cluster1');
+  fireEvent.keyDown(search, { key: 'Enter' });
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(screen.getByText('/c/cluster1')).toBeInTheDocument();
 });

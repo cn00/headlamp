@@ -52,18 +52,25 @@ export default function NavigationTabs() {
     [sidebarItems, item]
   );
 
-  const level1Tabs = useMemo(
-    () =>
-      [
-        // If there's a route for the root entry then it should be a Tab
-        getRoute(rootSelectedItem?.name ?? undefined)
-          ? // we remove subList here because those items are already included in level 1
-            { ...rootSelectedItem, subList: [] }
-          : undefined,
-        ...(rootSelectedItem?.subList ?? []),
-      ].filter(Boolean) as Omit<SidebarItemProps, 'sidebar'>[],
-    [rootSelectedItem]
-  );
+  const level1Tabs = useMemo(() => {
+    const tabs = [
+      // If there's a route for the root entry then it should be a Tab
+      getRoute(rootSelectedItem?.name ?? undefined)
+        ? // we remove subList here because those items are already included in level 1
+          { ...rootSelectedItem, subList: [] }
+        : undefined,
+      ...(rootSelectedItem?.subList ?? []),
+    ].filter(Boolean) as Omit<SidebarItemProps, 'sidebar'>[];
+
+    if (rootSelectedItem?.name === 'workloads' && tabs[0]?.name === 'workloads') {
+      const overviewIndex = tabs.findIndex(tab => tab.name === 'workloadDashboard' && !tab.hide);
+      if (overviewIndex > 0) {
+        [tabs[0], tabs[overviewIndex]] = [tabs[overviewIndex], tabs[0]];
+      }
+    }
+
+    return tabs;
+  }, [rootSelectedItem]);
   const level1SelectedItem = useMemo(
     () => level1Tabs?.find(it => it.name === item || it.subList?.find(it => it.name === item)),
     [level1Tabs, item]

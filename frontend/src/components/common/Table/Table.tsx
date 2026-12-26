@@ -14,14 +14,17 @@
  * limitations under the License.
  */
 
+import broom from '@iconify/icons-mdi/broom';
 import { Icon } from '@iconify/react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
 import { useTheme } from '@mui/material/styles';
 import MuiTable from '@mui/material/Table';
 import TableCell, { TableCellProps } from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { alpha, styled } from '@mui/system';
 import { visuallyHidden } from '@mui/utils';
@@ -29,6 +32,7 @@ import {
   MRT_Cell,
   MRT_Column,
   MRT_ColumnDef as MaterialTableColumn,
+  MRT_GlobalFilterTextField,
   MRT_Header,
   MRT_Row,
   MRT_TableBodyCell,
@@ -39,6 +43,7 @@ import {
   MRT_ToggleFiltersButton,
   MRT_ToggleFullScreenButton,
   MRT_ToggleGlobalFilterButton,
+  MRT_ToolbarAlertBanner,
   MRT_TopToolbar,
   MRT_VisibilityState,
   useMaterialReactTable,
@@ -548,6 +553,9 @@ export default function Table<RowItem extends Record<string, any>>({
     (!!tableProps.manualPagination && hasMore === undefined && hasCompleteSnapshot !== true);
   const completeSnapshot = hasCompleteSnapshot ?? !tableProps.manualPagination;
   const incomplete = !!hasMore || !completeSnapshot || unmanagedPagination;
+  const inlineGlobalFilter =
+    (tableProps.positionGlobalFilter ?? 'right') === 'right' &&
+    tableProps.enableToolbarInternalActions !== false;
 
   useEffect(() => {
     if (unmanagedPagination) {
@@ -757,6 +765,12 @@ export default function Table<RowItem extends Record<string, any>>({
       };
     },
     enablePagination: false,
+    positionGlobalFilter: inlineGlobalFilter ? 'none' : tableProps.positionGlobalFilter ?? 'right',
+    positionToolbarAlertBanner:
+      tableProps.positionToolbarAlertBanner ??
+      (tableProps.renderToolbarAlertBannerContent || tableProps.muiToolbarAlertBannerProps
+        ? 'top'
+        : 'none'),
     selectAllMode: 'all',
     enableDensityToggle: tableProps.enableDensityToggle ?? false,
     enableFullScreenToggle: tableProps.enableFullScreenToggle ?? false,
@@ -849,9 +863,6 @@ export default function Table<RowItem extends Record<string, any>>({
     renderToolbarInternalActions: ({ table: tbl }) => {
       const isSomeRowsSelected =
         tableProps.enableRowSelection && tbl.getSelectedRowModel().rows.length !== 0;
-      if (isSomeRowsSelected && tableProps.renderRowSelectionToolbar) {
-        return tableProps.renderRowSelectionToolbar({ table: tbl });
-      }
 
       const {
         enableFilters = true,
@@ -868,13 +879,25 @@ export default function Table<RowItem extends Record<string, any>>({
 
       return (
         <>
+          {inlineGlobalFilter && enableGlobalFilter && <MRT_GlobalFilterTextField table={tbl} />}
           {enableFilters && enableGlobalFilter && !initState?.showGlobalFilter && (
             <MRT_ToggleGlobalFilterButton table={tbl} />
           )}
+          {tableProps.renderAdditionalToolbarActions?.({ table: tbl })}
+          {isSomeRowsSelected && (
+            <Tooltip title={tbl.options.localization.clearSelection}>
+              <IconButton
+                aria-label={tbl.options.localization.clearSelection}
+                onClick={() => tbl.setRowSelection({})}
+              >
+                <Icon icon={broom} width={24} />
+              </IconButton>
+            </Tooltip>
+          )}
+          {isSomeRowsSelected && tableProps.renderRowSelectionToolbar?.({ table: tbl })}
           {enableFilters && enableColumnFilters && columnFilterDisplayMode !== 'popover' && (
             <MRT_ToggleFiltersButton table={tbl} />
           )}
-          {tableProps.renderAdditionalToolbarActions?.({ table: tbl })}
           {(enableHiding || enableColumnOrdering || enableColumnPinning) && (
             <ColumnVisibilityButton table={tbl} />
           )}
@@ -1059,6 +1082,7 @@ export default function Table<RowItem extends Record<string, any>>({
   );
   const filteredCount = table.getFilteredRowModel().flatRows.length;
   const totalCount = tableProps.data?.length ?? 0;
+  const selectedCount = table.getSelectedRowModel().flatRows.length;
   const hasInteractiveFilters = !!globalFilter || !!table.getState().columnFilters?.length;
 
   const [loadError, setLoadError] = useState<Error | null>(null);
@@ -1195,7 +1219,9 @@ export default function Table<RowItem extends Record<string, any>>({
   let content;
   const toolbar =
     (tableProps.enableTopToolbar ?? true) &&
-    (tableProps.renderTopToolbarCustomActions || (!errorMessage && !loading && !isEmpty)) ? (
+    (tableProps.renderTopToolbarCustomActions ||
+      tableProps.renderAdditionalToolbarActions ||
+      (!errorMessage && !loading && !isEmpty)) ? (
       <MRT_TopToolbar table={table} />
     ) : null;
   if (!!errorMessage) {
@@ -1333,6 +1359,11 @@ export default function Table<RowItem extends Record<string, any>>({
             : undefined
         }
       >
+        {table.getState().showAlertBanner &&
+          tableProps.positionToolbarAlertBanner === undefined &&
+          table.options.positionToolbarAlertBanner === 'none' && (
+            <MRT_ToolbarAlertBanner table={table} />
+          )}
         {toolbar}
       </Box>
       <Box
@@ -1415,6 +1446,18 @@ export default function Table<RowItem extends Record<string, any>>({
                 color={loadError ? 'error' : 'text.secondary'}
               >
                 {t('translation|Count')}:{' '}
+                {selectedCount > 0 && (
+                  <>
+                    <span
+                      aria-label={table.options.localization.selectedCountOfRowCountRowsSelected
+                        .replace('{selectedCount}', selectedCount.toLocaleString())
+                        .replace('{rowCount}', totalCount.toLocaleString())}
+                    >
+                      {selectedCount.toLocaleString()}
+                    </span>{' '}
+                    /{' '}
+                  </>
+                )}
                 {incomplete
                   ? remainingItemCount !== undefined &&
                     filteredCount === totalCount &&

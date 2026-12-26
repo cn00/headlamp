@@ -85,6 +85,7 @@ vi.mock('./useTableVirtualizer', async importOriginal => ({
 
 vi.mock('material-react-table', () => ({
   MRT_BottomToolbar: () => <div data-testid="bottom-toolbar" />,
+  MRT_GlobalFilterTextField: () => <input data-testid="global-filter" />,
   MRT_TableBodyCell: ({ cell }: any) => {
     tableMocks.bodyCellRenders++;
     const checkbox = <input aria-label={`Custom selection for ${cell.row.id}`} type="checkbox" />;
@@ -286,14 +287,13 @@ describe('Table toolbar and selection props', () => {
     expect(update({})).toEqual({ a: true, c: true });
   });
 
-  it.each([
-    { data: [] },
-    { data: [], loading: true },
-    { data: [], errorMessage: 'Failed' },
-  ])('keeps custom toolbar content available without rows: %j', props => {
-    renderTable({ ...props, renderTopToolbarCustomActions: () => <span>Title</span> });
-    expect(screen.getByTestId('top-toolbar')).toBeInTheDocument();
-  });
+  it.each([{ data: [] }, { data: [], loading: true }, { data: [], errorMessage: 'Failed' }])(
+    'keeps custom toolbar content available without rows: %j',
+    props => {
+      renderTable({ ...props, renderTopToolbarCustomActions: () => <span>Title</span> });
+      expect(screen.getByTestId('top-toolbar')).toBeInTheDocument();
+    }
+  );
 
   it.each([
     ['by default', {}],
@@ -819,7 +819,10 @@ describe('Table states and options', () => {
     });
 
     expect(noSelection).not.toBeNull();
-    expect(withSelection).toEqual(<span>Selected actions</span>);
+    render(<ThemeProvider theme={theme}>{withSelection}</ThemeProvider>);
+    expect(screen.getByText('Selected actions')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear selection' })).toBeInTheDocument();
+    expect(screen.getByTestId('filters-toggle')).toBeInTheDocument();
     expect(renderRowSelectionToolbar).toHaveBeenCalledOnce();
   });
 
@@ -833,6 +836,12 @@ describe('Table states and options', () => {
     render(<ThemeProvider theme={theme}>{toolbar}</ThemeProvider>);
 
     expect(screen.getByTestId('search-toggle')).toBeVisible();
+    expect(screen.getByTestId('global-filter')).toBeVisible();
+    expect(
+      screen
+        .getByTestId('global-filter')
+        .compareDocumentPosition(screen.getByTestId('search-toggle'))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByTestId('filters-toggle')).toBeVisible();
     expect(screen.getByTestId('column-visibility')).toBeVisible();
   });
@@ -846,11 +855,33 @@ describe('Table states and options', () => {
     render(<ThemeProvider theme={theme}>{toolbar}</ThemeProvider>);
 
     expect(screen.getByTestId('search-toggle')).toBeVisible();
+    expect(screen.getByTestId('global-filter')).toBeVisible();
     expect(screen.getByTestId('filters-toggle')).toBeVisible();
     expect(screen.getByTestId('column-visibility')).toBeVisible();
     expect(screen.getByTestId('density-toggle')).toBeVisible();
     expect(screen.getByTestId('fullscreen-toggle')).toBeVisible();
   });
+
+  it('keeps initially visible search beside toolbar actions without a toggle', () => {
+    renderTable({ initialState: { showGlobalFilter: true } });
+    const toolbar = tableMocks.options.renderToolbarInternalActions({ table: toolbarTable() });
+
+    render(<ThemeProvider theme={theme}>{toolbar}</ThemeProvider>);
+    expect(screen.getByTestId('global-filter')).toBeVisible();
+    expect(screen.queryByTestId('search-toggle')).not.toBeInTheDocument();
+  });
+
+  it.each(['left', 'none'] as const)(
+    'preserves an explicitly configured %s search position',
+    positionGlobalFilter => {
+      renderTable({ positionGlobalFilter });
+      const toolbar = tableMocks.options.renderToolbarInternalActions({ table: toolbarTable() });
+
+      render(<ThemeProvider theme={theme}>{toolbar}</ThemeProvider>);
+      expect(tableMocks.options.positionGlobalFilter).toBe(positionGlobalFilter);
+      expect(screen.queryByTestId('global-filter')).not.toBeInTheDocument();
+    }
+  );
 
   it('renders additional actions beside the standard toolbar controls', () => {
     const renderAdditionalToolbarActions = vi.fn(() => <button>Group by label</button>);

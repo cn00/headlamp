@@ -782,66 +782,85 @@ export default function ClusterTable({
       }}
       globalFilterFn="clusterPresentation"
       enableGrouping={!!groupBy}
-      renderAdditionalToolbarActions={() =>
-        hasTags ? (
-          <>
-            <Tooltip
-              title={
-                groupBy
-                  ? `${t('translation|Group by tag')}: ${groupBy}`
-                  : t('translation|Group by tag')
-              }
+      renderAdditionalToolbarActions={({ table }) => (
+        <>
+          {getVisibleSelectedClusters(table).length > 0 && (
+            <Button
+              variant="contained"
+              onClick={() => {
+                const selectedClusterNames = getVisibleSelectedClusters(table).map(it => it.name);
+                selectedClusterNames.forEach(name => setRecentCluster(name));
+                history.push({
+                  pathname: generateClusterPath(
+                    getClusterPrefixedPath(),
+                    formatClusterPathParam(selectedClusterNames)
+                  ),
+                });
+              }}
             >
-              <IconButton
-                id={groupButtonId}
-                aria-label={t('translation|Group by tag')}
-                aria-haspopup="menu"
-                aria-expanded={!!groupMenuAnchor || undefined}
-                aria-controls={groupMenuAnchor ? groupMenuId : undefined}
-                aria-pressed={!!groupBy}
-                color={groupBy ? 'primary' : 'default'}
-                onClick={event => setGroupMenuAnchor(event.currentTarget)}
+              {viewClusters}
+            </Button>
+          )}
+          {hasTags && (
+            <>
+              <Tooltip
+                title={
+                  groupBy
+                    ? `${t('translation|Group by tag')}: ${groupBy}`
+                    : t('translation|Group by tag')
+                }
               >
-                <Icon icon="mdi:format-list-group" width={24} />
-              </IconButton>
-            </Tooltip>
-            <Menu
-              id={groupMenuId}
-              anchorEl={groupMenuAnchor}
-              open={!!groupMenuAnchor}
-              onClose={() => setGroupMenuAnchor(null)}
-              MenuListProps={{ 'aria-labelledby': groupButtonId }}
-              disableScrollLock
-            >
-              <MenuItem
-                role="menuitemradio"
-                aria-checked={!groupBy}
-                selected={!groupBy}
-                onClick={() => {
-                  setStoredGroupBy('');
-                  setGroupMenuAnchor(null);
-                }}
+                <IconButton
+                  id={groupButtonId}
+                  aria-label={t('translation|Group by tag')}
+                  aria-haspopup="menu"
+                  aria-expanded={!!groupMenuAnchor || undefined}
+                  aria-controls={groupMenuAnchor ? groupMenuId : undefined}
+                  aria-pressed={!!groupBy}
+                  color={groupBy ? 'primary' : 'default'}
+                  onClick={event => setGroupMenuAnchor(event.currentTarget)}
+                >
+                  <Icon icon="mdi:format-list-group" width={24} />
+                </IconButton>
+              </Tooltip>
+              <Menu
+                id={groupMenuId}
+                anchorEl={groupMenuAnchor}
+                open={!!groupMenuAnchor}
+                onClose={() => setGroupMenuAnchor(null)}
+                MenuListProps={{ 'aria-labelledby': groupButtonId }}
+                disableScrollLock
               >
-                {t('translation|None')}
-              </MenuItem>
-              {tagOptions.keys.map(key => (
                 <MenuItem
-                  key={key}
                   role="menuitemradio"
-                  aria-checked={groupBy === key}
-                  selected={groupBy === key}
+                  aria-checked={!groupBy}
+                  selected={!groupBy}
                   onClick={() => {
-                    setStoredGroupBy(key);
+                    setStoredGroupBy('');
                     setGroupMenuAnchor(null);
                   }}
                 >
-                  {key}
+                  {t('translation|None')}
                 </MenuItem>
-              ))}
-            </Menu>
-          </>
-        ) : null
-      }
+                {tagOptions.keys.map(key => (
+                  <MenuItem
+                    key={key}
+                    role="menuitemradio"
+                    aria-checked={groupBy === key}
+                    selected={groupBy === key}
+                    onClick={() => {
+                      setStoredGroupBy(key);
+                      setGroupMenuAnchor(null);
+                    }}
+                  >
+                    {key}
+                  </MenuItem>
+                ))}
+              </Menu>
+            </>
+          )}
+        </>
+      )}
       groupedColumnMode="remove"
       onExpandedChange={handleExpandedChange}
       enableRowSelection={
@@ -867,35 +886,6 @@ export default function ClusterTable({
       onColumnVisibilityChange={handleColumnVisibilityChange}
       onSortingChange={handleSortingChange}
       onColumnFiltersChange={handleColumnFiltersChange}
-      muiToolbarAlertBannerProps={({ table }) => ({
-        sx: theme => ({
-          background: theme.palette.background.muted,
-          // MRT also opens the banner while grouping. Only show it for rows that can
-          // currently be acted on in the visible portion of the table.
-          ...(getVisibleSelectedClusters(table).length === 0 ? { display: 'none' } : {}),
-        }),
-      })}
-      renderToolbarAlertBannerContent={({ table }) => (
-        <Button
-          variant="contained"
-          sx={{
-            marginLeft: 1,
-          }}
-          onClick={() => {
-            const selectedClusterNames = getVisibleSelectedClusters(table).map(it => it.name);
-            // Opening clusters counts as using them; record as recently-used.
-            selectedClusterNames.forEach(name => setRecentCluster(name));
-            history.push({
-              pathname: generateClusterPath(
-                getClusterPrefixedPath(),
-                formatClusterPathParam(selectedClusterNames)
-              ),
-            });
-          }}
-        >
-          {viewClusters}
-        </Button>
-      )}
     />
   );
 

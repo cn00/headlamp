@@ -127,9 +127,14 @@ export function ClusterTitle(props: ClusterTitleProps) {
           selectedClusters={selectedClusters}
           icon={getClusterAppearanceFromMeta(cluster).icon}
           accentColor={getClusterAppearanceFromMeta(cluster).accentColor}
+          open={!!anchorEl}
         />
       )}
-      <ClusterChooserPopup anchor={anchorEl} onClose={() => setAnchorEl(null)} />
+      <ClusterChooserPopup
+        anchor={anchorEl}
+        onClose={() => setAnchorEl(null)}
+        inlineSearch={!ChooserButton}
+      />
     </ErrorBoundary>
   );
 }

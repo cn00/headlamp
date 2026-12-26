@@ -167,8 +167,8 @@ it('updates translated summaries when the provider language changes', async () =
   expect(store.getState().config.clusterSources?.[0].label).toBe('Plugin');
 });
 
-it('searches a provider and opens that connection from the popup', async () => {
-  render(<ClusterChooserPopup anchor={document.body} />, { wrapper });
+it.each([false, true])('searches a provider and opens that connection, inline=%s', async inline => {
+  render(<ClusterChooserPopup anchor={document.body} inlineSearch={inline} />, { wrapper });
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'vpn' } });
   const option = screen.getByRole('option');
   expect(option).toHaveTextContent('production');

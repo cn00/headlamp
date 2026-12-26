@@ -345,6 +345,8 @@ export default function Layout({}: LayoutProps) {
               sx={{
                 overflow: 'auto',
                 position: 'relative',
+                // Keep sticky page controls below sibling activity windows.
+                isolation: 'isolate',
                 minHeight: 0,
                 gridColumn: '2 / 3',
                 gridRow: '1 / 2',

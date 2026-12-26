@@ -112,6 +112,15 @@ describe('ResourceTable Column Visibility', () => {
     );
   };
 
+  it('places the title and toolbar actions in separate toolbar slots', () => {
+    const toolbarTitle = <span>Pods</span>;
+    const toolbarContent = <button>Create</button>;
+    renderTable({ columns: [], data: [], toolbarTitle, toolbarContent });
+
+    expect(lastTablePropsHolder.current.renderTopToolbarCustomActions()).toBe(toolbarTitle);
+    expect(lastTablePropsHolder.current.renderAdditionalToolbarActions()).toBe(toolbarContent);
+  });
+
   it('initializes column visibility with default settings if none stored', async () => {
     const columns = [
       {
