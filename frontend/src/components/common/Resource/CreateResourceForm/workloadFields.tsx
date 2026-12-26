@@ -33,6 +33,7 @@ import {
   labelRowsToMap,
   nextLabelRowId,
 } from './CreateResourceForm';
+import { ResourceEditFormContext } from './ResourceEditFormContext';
 
 /** Props for {@link ContainerTextField}.
  *  Each entry in `value` represents a container spec with fields like
@@ -51,6 +52,8 @@ export interface ContainerTextFieldProps {
   /** Show a `Command` column that edits `container.command` (string[]).
    *  Off by default — Job/CronJob templates opt in. */
   showCommand?: boolean;
+  /** Existing Pods allow container image changes but not other container edits. */
+  imageOnly?: boolean;
 }
 
 const IMAGE_PULL_POLICIES = ['Always', 'IfNotPresent', 'Never'];
@@ -126,8 +129,10 @@ export function formatCommand(cmd: unknown): string {
 function CommandInput(props: { value: unknown; onChange: (parsed: string[]) => void }) {
   const { value, onChange } = props;
   const { t } = useTranslation(['translation']);
+  const edit = React.useContext(ResourceEditFormContext);
   const [raw, setRaw] = React.useState(() => formatCommand(value));
   const [focused, setFocused] = React.useState(false);
+  const focusedValueRef = React.useRef(raw);
 
   // Sync from external changes (e.g. YAML editor), but NOT while the user
   // is actively typing — that would overwrite their in-progress input.
@@ -144,6 +149,11 @@ function CommandInput(props: { value: unknown; onChange: (parsed: string[]) => v
 
   function handleBlur() {
     setFocused(false);
+    if (edit && raw === focusedValueRef.current) {
+      lastValueRef.current = value;
+      setRaw(formatCommand(value));
+      return;
+    }
     const parsed = parseCommand(raw);
     lastValueRef.current = parsed;
     onChange(parsed);
@@ -159,7 +169,10 @@ function CommandInput(props: { value: unknown; onChange: (parsed: string[]) => v
       <FormTextField
         value={raw}
         onChange={e => setRaw(e.target.value)}
-        onFocus={() => setFocused(true)}
+        onFocus={() => {
+          focusedValueRef.current = raw;
+          setFocused(true);
+        }}
         onBlur={handleBlur}
         inputProps={{ 'aria-label': t('translation|Container command') }}
       />
@@ -171,7 +184,7 @@ function CommandInput(props: { value: unknown; onChange: (parsed: string[]) => v
  *  Fill in the bottom inputs and click + to add. Existing containers appear
  *  above as editable rows with × to remove. */
 export function ContainerTextField(props: ContainerTextFieldProps) {
-  const { value, onChange, label, required, helperText, showCommand } = props;
+  const { value, onChange, label, required, helperText, showCommand, imageOnly = false } = props;
   const { t } = useTranslation(['translation']);
   const groupLabelId = useId('container-group-');
   const safeValue = Array.isArray(value) ? value : [];
@@ -302,6 +315,7 @@ export function ContainerTextField(props: ContainerTextFieldProps) {
                 label={t('translation|Name') + ' *'}
                 value={container.name ?? ''}
                 onChange={e => handleEdit(index, 'name', e.target.value)}
+                disabled={imageOnly}
                 inputProps={{ 'aria-label': t('translation|Container name') }}
               />
               <FormTextField
@@ -314,6 +328,7 @@ export function ContainerTextField(props: ContainerTextFieldProps) {
                 label={t('translation|Container Port')}
                 value={getPort(container)}
                 onChange={e => handleEdit(index, 'containerPort', e.target.value)}
+                disabled={imageOnly}
                 inputProps={{ 'aria-label': t('translation|Container port') }}
                 type="number"
                 error={hasPortError}
@@ -325,6 +340,7 @@ export function ContainerTextField(props: ContainerTextFieldProps) {
               />
               <IconButton
                 onClick={() => handleRemove(index)}
+                disabled={imageOnly}
                 color="default"
                 size="small"
                 aria-label={t('translation|Remove container {{ name }}', {
@@ -356,6 +372,7 @@ export function ContainerTextField(props: ContainerTextFieldProps) {
                 label={t('translation|Pull Policy')}
                 value={container.imagePullPolicy ?? 'Always'}
                 onChange={e => handleEdit(index, 'imagePullPolicy', e.target.value)}
+                disabled={imageOnly}
                 inputProps={{ 'aria-label': t('translation|Image pull policy') }}
                 select
               >
@@ -372,6 +389,7 @@ export function ContainerTextField(props: ContainerTextFieldProps) {
       <Box sx={{ mt: 2 }}>
         <Button
           onClick={handleAdd}
+          disabled={imageOnly}
           color="primary"
           size="small"
           aria-label={t('translation|Add container')}

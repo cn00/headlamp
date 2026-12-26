@@ -494,6 +494,7 @@
   "Edit": "திருத்து",
   "Invalid YAML": "தவறான YAML",
   "Invalid JSON": "தவறான JSON",
+  "The form requires the original resource as a single YAML or JSON object. Fix it in the Editor tab.": "",
   "Failed to create {{ kind }} {{ name }}.": "{{ kind }} {{ name }} உருவாக்குவதில் தோல்வி.",
   "Failed to create {{ kind }} {{ name }} in {{ apiVersion }}.": "{{ apiVersion }}-இல் {{ kind }} {{ name }} உருவாக்குவதில் தோல்வி.",
   "Error parsing the code: {{error}}": "குறியீட்டை பாகுபடுத்துவதில் பிழை: {{error}}",

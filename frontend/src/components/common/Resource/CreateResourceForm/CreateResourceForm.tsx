@@ -34,6 +34,7 @@ import type { RecursivePartial } from '../../../../lib/k8s/api/v1/factories';
 import Namespace from '../../../../lib/k8s/namespace';
 import type { KubeServicePort } from '../../../../lib/k8s/service';
 import { useId } from '../../../../lib/util';
+import { isImmutableEditField, ResourceEditFormContext } from './ResourceEditFormContext';
 import { ContainerTextField } from './workloadFields';
 
 /** An option for a select field. */
@@ -207,14 +208,28 @@ function isFieldValid(field: FormField, value: any, resource: Record<string, any
 export default function CreateResourceForm(props: CreateResourceFormProps) {
   const { sections, resource = {}, onChange, onValidChange } = props;
   const { t } = useTranslation(['translation', 'glossary']);
+  const edit = React.useContext(ResourceEditFormContext);
 
   // Compute validity from current resource. Optional fields only count when they supply `validate`.
   const isValid = React.useMemo(() => {
     return sections
       .flatMap(s => s.fields)
       .filter(f => f.required || f.validate)
-      .every(f => isFieldValid(f, _.get(resource, f.path), resource));
-  }, [sections, resource]);
+      .every(f => {
+        const value = _.get(resource, f.path);
+        if (isFieldValid(f, value, resource)) return true;
+        if (!edit) return false;
+        if (
+          edit.kind === 'Service' &&
+          f.path === 'spec.ports' &&
+          _.get(resource, 'spec.type') !== _.get(edit.baseline, 'spec.type')
+        ) {
+          return false;
+        }
+        const baselineValue = _.get(edit.baseline, f.path);
+        return _.isEqual(value, baselineValue) && !isFieldValid(f, baselineValue, edit.baseline);
+      });
+  }, [sections, resource, edit]);
 
   // Report validity to parent whenever it changes.
   React.useEffect(() => {
@@ -253,6 +268,25 @@ export default function CreateResourceForm(props: CreateResourceFormProps) {
   function renderField(field: FormField) {
     const value = _.get(resource, field.path);
 
+    if (edit && isImmutableEditField(edit.kind, field.path)) {
+      const displayValue =
+        value === undefined || value === null
+          ? ''
+          : typeof value === 'object'
+          ? yaml.dump(value).trimEnd()
+          : String(value);
+      return (
+        <FieldWrapper field={field}>
+          <FormTextField
+            value={displayValue}
+            multiline={typeof value === 'object' && value !== null}
+            disabled
+            inputProps={{ 'aria-label': field.label }}
+          />
+        </FieldWrapper>
+      );
+    }
+
     if (field.render) {
       return (
         <FieldWrapper field={field}>
@@ -282,6 +316,7 @@ export default function CreateResourceForm(props: CreateResourceFormProps) {
               value={value ?? []}
               onChange={containers => handleFieldChange(field.path, containers)}
               showCommand={field.showCommand}
+              imageOnly={edit?.kind === 'Pod' && field.path === 'spec.containers'}
             />
           </FieldWrapper>
         );
@@ -401,6 +436,14 @@ export default function CreateResourceForm(props: CreateResourceFormProps) {
                   : { multiple: false }
               }
             >
+              {edit &&
+                !multiple &&
+                selectValue !== '' &&
+                !(field.options ?? []).some(option => option.value === selectValue) && (
+                  <MenuItem value={selectValue} disabled>
+                    {String(selectValue)}
+                  </MenuItem>
+                )}
               {(field.options ?? []).map(opt => (
                 <MenuItem key={opt.value} value={opt.value}>
                   {opt.label}
@@ -673,11 +716,13 @@ function servicePortNameProblem(
 export function ServicePortsTextField(props: ServicePortsTextFieldProps) {
   const { value, onChange, showNodePort = true } = props;
   const { t } = useTranslation(['translation', 'glossary']);
+  const edit = React.useContext(ResourceEditFormContext);
   const ports: ServicePortDraft[] = Array.isArray(value) ? value : [];
 
   // Kubernetes rejects nodePort on Service types that don't allocate one, so
   // strip stale nodePort values whenever the parent switches to such a type.
   React.useEffect(() => {
+    if (edit) return;
     if (showNodePort) return;
     const hasNodePort = ports.some(
       p => p && typeof p === 'object' && !Array.isArray(p) && 'nodePort' in p
@@ -694,7 +739,7 @@ export function ServicePortsTextField(props: ServicePortsTextFieldProps) {
       })
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showNodePort, value]);
+  }, [showNodePort, value, edit]);
 
   function updatePort(index: number, field: keyof ServicePortDraft, rawValue: string) {
     const nextPorts = ports.map(port =>

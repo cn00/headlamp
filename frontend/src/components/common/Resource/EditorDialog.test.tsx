@@ -20,7 +20,7 @@ import React from 'react';
 import store from '../../../redux/stores/store';
 import { TestContext } from '../../../test';
 import { ActivitiesRenderer, Activity } from '../../activity/Activity';
-import EditorDialog, { EditorDialogProps, ViewDialog } from './EditorDialog';
+import EditorDialog, { EditorDialogProps, EditResourceFormProps, ViewDialog } from './EditorDialog';
 
 const {
   mockApply,
@@ -224,6 +224,185 @@ describe('EditorDialog', () => {
       </TestContext>
     );
   }
+
+  describe('editing with a form', () => {
+    const deployment = {
+      apiVersion: 'apps/v1',
+      kind: 'Deployment',
+      metadata: { name: 'example', namespace: 'default', resourceVersion: '10' },
+      spec: { replicas: 1, preserved: { value: 'keep' } },
+    };
+
+    function TestForm({ resource, onChange, onValidChange }: EditResourceFormProps) {
+      React.useEffect(() => onValidChange(true), [onValidChange]);
+      return (
+        <input
+          aria-label="Replicas"
+          value={resource.spec.replicas}
+          onChange={event =>
+            onChange({
+              ...resource,
+              spec: { ...resource.spec, replicas: Number(event.target.value) },
+            })
+          }
+        />
+      );
+    }
+
+    const renderForm = (props: EditResourceFormProps) => <TestForm {...props} />;
+
+    it('synchronizes form, editor, undo, and the saved resource without dropping fields', () => {
+      const onSave = vi.fn();
+      renderEditorDialog({ item: deployment, onSave, renderEditForm: renderForm });
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Form' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Replicas' }), {
+        target: { value: '3' },
+      });
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Save & Apply' }));
+      expect(onSave).toHaveBeenCalledWith([
+        expect.objectContaining({ spec: { replicas: 3, preserved: { value: 'keep' } } }),
+      ]);
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+      const editor = screen.getByRole('textbox', { name: /code$/i });
+      fireEvent.change(editor, {
+        target: {
+          value: JSON.stringify({ ...deployment, spec: { ...deployment.spec, replicas: 4 } }),
+        },
+      });
+      fireEvent.click(screen.getByRole('tab', { name: 'Form' }));
+      expect(screen.getByRole('textbox', { name: 'Replicas' })).toHaveValue('4');
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(screen.getByRole('textbox', { name: 'Replicas' })).toHaveValue('1');
+      expect(screen.getByRole('button', { name: 'Save & Apply' })).toBeDisabled();
+    });
+
+    it('uses the form edits for dry run without invoking the save callback', async () => {
+      const onSave = vi.fn<(...args: any[]) => void>();
+      renderEditorDialog({
+        item: deployment,
+        onSave,
+        cluster: 'target-cluster',
+        renderEditForm: renderForm,
+      });
+      fireEvent.click(screen.getByRole('tab', { name: 'Form' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Replicas' }), {
+        target: { value: '3' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Dry Run' }));
+      await act(async () => capturedAction.current?.());
+      expect(mockApply).toHaveBeenCalledWith(
+        expect.objectContaining({ spec: { replicas: 3, preserved: { value: 'keep' } } }),
+        'target-cluster',
+        { dryRun: true }
+      );
+      expect(onSave).not.toHaveBeenCalled();
+    });
+
+    it('does not replace invalid or different resources with stale form data', () => {
+      renderEditorDialog({
+        item: deployment,
+        onSave: vi.fn<(...args: any[]) => void>(),
+        renderEditForm: renderForm,
+      });
+      const editor = screen.getByRole('textbox', { name: /code$/i });
+      fireEvent.change(editor, { target: { value: 'invalid' } });
+      fireEvent.click(screen.getByRole('tab', { name: 'Form' }));
+      expect(screen.getByText(/The form requires the original resource/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Save & Apply' })).toBeDisabled();
+      fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+      expect(screen.getByRole('textbox', { name: /code$/i })).toHaveValue('invalid');
+
+      const differentResources = [
+        { ...deployment, kind: 'Service' },
+        { ...deployment, apiVersion: 'other/v1' },
+        { ...deployment, metadata: { ...deployment.metadata, name: 'other' } },
+        { ...deployment, metadata: { ...deployment.metadata, namespace: 'other' } },
+        [deployment, deployment],
+      ];
+      for (const resource of differentResources) {
+        fireEvent.change(screen.getByRole('textbox', { name: /code$/i }), {
+          target: { value: JSON.stringify(resource) },
+        });
+        fireEvent.click(screen.getByRole('tab', { name: 'Form' }));
+        expect(screen.getByText(/The form requires the original resource/)).toBeVisible();
+        fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+      }
+
+      mockLoadAll.mockReturnValue([deployment, null]);
+      fireEvent.change(screen.getByRole('textbox', { name: /code$/i }), {
+        target: { value: 'multiple yaml documents' },
+      });
+      fireEvent.click(screen.getByRole('tab', { name: 'Form' }));
+      expect(screen.getByText(/The form requires the original resource/)).toBeVisible();
+      fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
+      expect(screen.getByRole('textbox', { name: /code$/i })).toHaveValue(
+        'multiple yaml documents'
+      );
+
+      const cyclic = { ...deployment, extra: {} };
+      cyclic.extra = cyclic;
+      mockLoadAll.mockReturnValue([cyclic]);
+      fireEvent.change(screen.getByRole('textbox', { name: /code$/i }), {
+        target: { value: 'cyclic yaml object' },
+      });
+      fireEvent.click(screen.getByRole('tab', { name: 'Form' }));
+      expect(screen.getByText(/The form requires the original resource/)).toBeVisible();
+    });
+
+    it('updates the form when a watched resource changes before any edits', () => {
+      const props = {
+        item: deployment,
+        onSave: vi.fn<(...args: any[]) => void>(),
+        renderEditForm: renderForm,
+      };
+      const { rerender } = renderEditorDialog(props);
+      const updated = {
+        ...deployment,
+        metadata: { ...deployment.metadata, resourceVersion: '11' },
+        spec: { ...deployment.spec, replicas: 2 },
+      };
+      rerender(
+        <TestContext>
+          <EditorDialog open keepMounted noDialog onClose={vi.fn()} {...props} item={updated} />
+        </TestContext>
+      );
+      fireEvent.click(screen.getByRole('tab', { name: 'Form' }));
+      expect(screen.getByRole('textbox', { name: 'Replicas' })).toHaveValue('2');
+      expect(screen.queryByText(/This resource was modified while you were editing/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Save & Apply' })).toBeDisabled();
+    });
+
+    it('preserves form edits on a watch conflict and rebases them only after undo', () => {
+      const onBaselineAccepted = vi.fn();
+      const onSave = vi.fn();
+      const props = { item: deployment, onSave, onBaselineAccepted, renderEditForm: renderForm };
+      const { rerender } = renderEditorDialog(props);
+      fireEvent.click(screen.getByRole('tab', { name: 'Form' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Replicas' }), {
+        target: { value: '3' },
+      });
+
+      const updated = {
+        ...deployment,
+        metadata: { ...deployment.metadata, resourceVersion: '11' },
+        spec: { ...deployment.spec, replicas: 2 },
+      };
+      rerender(
+        <TestContext>
+          <EditorDialog open keepMounted noDialog onClose={vi.fn()} {...props} item={updated} />
+        </TestContext>
+      );
+      expect(screen.getByText(/This resource was modified while you were editing/)).toBeVisible();
+      expect(screen.getByRole('textbox', { name: 'Replicas' })).toHaveValue('3');
+      expect(onBaselineAccepted).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(screen.getByRole('textbox', { name: 'Replicas' })).toHaveValue('2');
+      expect(onBaselineAccepted).toHaveBeenCalledWith(updated);
+    });
+  });
 
   it('clears parse errors after undo restores the original content', () => {
     renderEditorDialog();

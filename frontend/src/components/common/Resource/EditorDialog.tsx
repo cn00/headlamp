@@ -50,11 +50,31 @@ import ConfirmButton from '../ConfirmButton';
 import { ConfirmDialog, Dialog, DialogProps } from '../Dialog';
 import Loader from '../Loader';
 import Tabs from '../Tabs';
+import {
+  prepareEditedResource,
+  ResourceEditFormContext,
+} from './CreateResourceForm/ResourceEditFormContext';
 import DocsViewer from './DocsViewer';
 import SimpleEditor from './SimpleEditor';
 import { UploadDialog } from './UploadDialog';
 
 type KubeObjectIsh = Partial<KubeObjectInterface>;
+
+function isJsonSerializable(value: object): boolean {
+  try {
+    JSON.stringify(value);
+    return true;
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
+export interface EditResourceFormProps {
+  resource: Record<string, any>;
+  onChange: (resource: Record<string, any>) => void;
+  onValidChange: (valid: boolean) => void;
+}
 
 export interface EditorDialogProps extends DialogProps {
   /** The object(s) to edit, or null to make the dialog be in "loading mode". Pass it an empty object if no contents are to be shown when the dialog is first open. */
@@ -80,6 +100,8 @@ export interface EditorDialogProps extends DialogProps {
   toolbarActions?: React.ReactNode[];
   /** Content to render in a "Form" tab between Editor and Documentation. */
   formContent?: React.ReactNode;
+  /** Render a form from the current editor contents while editing an existing resource. */
+  renderEditForm?: (props: EditResourceFormProps) => React.ReactNode;
   /** Don't render the editor in the dialog */
   noDialog?: boolean;
   /** When true, changes to `item` update the editor code but do not reset the
@@ -113,6 +135,7 @@ export default function EditorDialog(props: EditorDialogProps) {
     actions = [],
     toolbarActions,
     formContent,
+    renderEditForm,
     treatItemChangesAsEdits,
     cluster,
     formInvalid,
@@ -158,6 +181,7 @@ export default function EditorDialog(props: EditorDialogProps) {
   const [uploadFiles, setUploadFiles] = React.useState(false);
   const [hasOpenedDiffEditor, setHasOpenedDiffEditor] = React.useState(false);
   const [activeTabIndex, setActiveTabIndex] = React.useState(0);
+  const [editFormValid, setEditFormValid] = React.useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = React.useState(false);
 
   const dispatchCreateEvent = useEventCallback(HeadlampEventType.CREATE_RESOURCE);
@@ -412,7 +436,10 @@ export default function EditorDialog(props: EditorDialogProps) {
     }
   }
 
-  function getObjectsFromCode(codeInfo: typeof originalCodeRef.current): {
+  function getObjectsFromCode(
+    codeInfo: typeof originalCodeRef.current,
+    preserveEmptyDocuments = false
+  ): {
     obj: KubeObjectInterface[] | null;
     format: string;
     error: Error | null;
@@ -445,7 +472,9 @@ export default function EditorDialog(props: EditorDialogProps) {
       res.format = 'yaml';
       try {
         res.obj = yaml.loadAll(code) as KubeObjectInterface[];
-        res.obj = res.obj.filter(obj => !!obj);
+        if (!preserveEmptyDocuments) {
+          res.obj = res.obj.filter(obj => !!obj);
+        }
         return res;
       } catch (e: any) {
         const err = new Error((e as Error).message || t('Invalid YAML')) as any;
@@ -464,10 +493,46 @@ export default function EditorDialog(props: EditorDialogProps) {
     return res;
   }
 
+  const hasFormContent = !!formContent || !!renderEditForm;
+  const parsedEditCode = renderEditForm ? getObjectsFromCode(code, true) : null;
+  const candidate = parsedEditCode?.obj?.length === 1 ? parsedEditCode.obj[0] : null;
+  const editFormResource =
+    isKubeObjectIsh(item) &&
+    isKubeObjectIsh(candidate) &&
+    isJsonSerializable(candidate) &&
+    candidate.kind === item.kind &&
+    candidate.apiVersion === item.apiVersion &&
+    candidate.metadata?.name === item.metadata?.name &&
+    candidate.metadata?.namespace === item.metadata?.namespace
+      ? candidate
+      : null;
+  const editFormContent =
+    renderEditForm && editFormResource && isKubeObjectIsh(item) ? (
+      <ResourceEditFormContext.Provider value={{ kind: item.kind || '', baseline: item }}>
+        {renderEditForm({
+          resource: editFormResource,
+          onChange: updated => {
+            const next = prepareEditedResource(item.kind || '', editFormResource, updated);
+            onChange(
+              parsedEditCode?.format === 'json' ? JSON.stringify(next, null, 2) : yaml.dump(next)
+            );
+          },
+          onValidChange: setEditFormValid,
+        })}
+      </ResourceEditFormContext.Provider>
+    ) : renderEditForm ? (
+      <Alert severity="warning">
+        {t(
+          'translation|The form requires the original resource as a single YAML or JSON object. Fix it in the Editor tab.'
+        )}
+      </Alert>
+    ) : null;
+  const isFormInvalid = renderEditForm ? !editFormResource || !editFormValid : !!formInvalid;
+
   function handleTabChange(tabIndex: number) {
     setActiveTabIndex(tabIndex);
-    const docsTabIndex = formContent ? 2 : 1;
-    const diffTabIndex = formContent ? 3 : 2;
+    const docsTabIndex = hasFormContent ? 2 : 1;
+    const diffTabIndex = hasFormContent ? 3 : 2;
 
     if (tabIndex === diffTabIndex) {
       setHasOpenedDiffEditor(true);
@@ -835,12 +900,14 @@ export default function EditorDialog(props: EditorDialogProps) {
                 label: t('translation|Editor'),
                 component: makeEditor(),
               },
-              ...(formContent
+              ...(hasFormContent
                 ? [
                     {
                       label: t('translation|Form'),
                       component: (
-                        <Box sx={{ height: '100%', overflowY: 'auto' }}>{formContent}</Box>
+                        <Box sx={{ height: '100%', overflowY: 'auto' }}>
+                          {renderEditForm ? editFormContent : formContent}
+                        </Box>
                       ),
                     },
                   ]
@@ -897,7 +964,7 @@ export default function EditorDialog(props: EditorDialogProps) {
             disabled={
               originalCodeRef.current.code === code.code ||
               !!error ||
-              (activeTabIndex === 1 && !!formInvalid)
+              (activeTabIndex === 1 && isFormInvalid)
             }
             aria-controls={editorId}
             sx={{ whiteSpace: 'nowrap' }}
@@ -913,7 +980,7 @@ export default function EditorDialog(props: EditorDialogProps) {
             disabled={
               originalCodeRef.current.code === code.code ||
               !!error ||
-              (activeTabIndex === 1 && !!formInvalid)
+              (activeTabIndex === 1 && isFormInvalid)
             }
             aria-controls={editorId}
             sx={{ whiteSpace: 'nowrap' }}

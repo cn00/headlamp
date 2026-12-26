@@ -17,6 +17,7 @@
 import _ from 'lodash';
 import React from 'react';
 import { labelMapsEqual } from './CreateResourceForm';
+import { ResourceEditFormContext } from './ResourceEditFormContext';
 
 /** Options for {@link useSelectorPodTemplate}. */
 export interface UseSelectorPodTemplateOptions<T extends Record<string, any>> {
@@ -57,6 +58,7 @@ export function useSelectorPodTemplate<T extends Record<string, any>>(
   opts: UseSelectorPodTemplateOptions<T>
 ): SelectorPodTemplateState {
   const { resource, onChange, defaultReplicas = 1 } = opts;
+  const edit = React.useContext(ResourceEditFormContext);
 
   const matchLabels = React.useMemo(
     () => (resource.spec?.selector?.matchLabels as Record<string, string> | undefined) ?? {},
@@ -69,6 +71,7 @@ export function useSelectorPodTemplate<T extends Record<string, any>>(
   // resource / YAML, not just the form UI.
   const didSeedDefaultsRef = React.useRef(false);
   React.useEffect(() => {
+    if (edit) return;
     if (didSeedDefaultsRef.current) return;
     didSeedDefaultsRef.current = true;
     const next = _.cloneDeep(resource) as T;

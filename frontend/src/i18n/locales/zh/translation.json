@@ -491,6 +491,7 @@
   "Edit": "编辑",
   "Invalid YAML": "无效的 YAML",
   "Invalid JSON": "无效的 JSON",
+  "The form requires the original resource as a single YAML or JSON object. Fix it in the Editor tab.": "表单需要原始资源的单个 YAML 或 JSON 对象。请在编辑器标签页中修正。",
   "Failed to create {{ kind }} {{ name }}.": "新增 {{ kind }} {{ name }} 失败。",
   "Failed to create {{ kind }} {{ name }} in {{ apiVersion }}.": "在 {{ apiVersion }} 中新增 {{ kind }} {{ name }} 失败。",
   "Error parsing the code: {{error}}": "解析代码时出错：{{error}}",

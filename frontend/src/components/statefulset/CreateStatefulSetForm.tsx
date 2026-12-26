@@ -25,6 +25,7 @@ import CreateResourceForm, {
   PodLabelsEditor,
   useSelectorPodTemplate,
 } from '../common/Resource/CreateResourceForm';
+import { ResourceEditFormContext } from '../common/Resource/CreateResourceForm/ResourceEditFormContext';
 
 export type StatefulSetDraft = RecursivePartial<KubeStatefulSet>;
 
@@ -40,6 +41,7 @@ export default function CreateStatefulSetForm(props: CreateStatefulSetFormProps)
   const { resource = EMPTY_STATEFULSET_DRAFT, onChange, onValidChange } = props;
 
   const { t } = useTranslation(['translation', 'glossary']);
+  const edit = React.useContext(ResourceEditFormContext);
 
   const { matchLabels, handleMatchLabelsChange } = useSelectorPodTemplate<StatefulSetDraft>({
     resource,
@@ -51,12 +53,13 @@ export default function CreateStatefulSetForm(props: CreateStatefulSetFormProps)
 
   // Clear rollingUpdate config when strategy is switched to OnDelete.
   React.useEffect(() => {
+    if (edit) return;
     if (updateStrategyType === 'OnDelete' && resource?.spec?.updateStrategy?.rollingUpdate) {
       const updated = structuredClone(resource);
       delete updated.spec!.updateStrategy!.rollingUpdate;
       onChange(updated);
     }
-  }, [updateStrategyType, resource, onChange]);
+  }, [updateStrategyType, resource, onChange, edit]);
 
   const sections: FormSection[] = [
     metadataSection(t),

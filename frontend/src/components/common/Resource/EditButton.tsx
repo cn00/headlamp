@@ -39,6 +39,7 @@ import { AppDispatch } from '../../../redux/stores/store';
 import { Activity } from '../../activity/Activity';
 import ActionButton, { ButtonStyle } from '../ActionButton';
 import AuthVisible from './AuthVisible';
+import { RESOURCE_DEFINITIONS } from './CreateButton';
 import EditorDialog from './EditorDialog';
 import { fetchLatestKubeObject } from './fetchLatestKubeObject';
 import ViewButton from './ViewButton';
@@ -245,6 +246,15 @@ function EditorActivityContent({
     Activity.close(activityId);
   }, [activityId]);
 
+  const formDefinition = Object.values(RESOURCE_DEFINITIONS).find(definition => {
+    if (definition.class.kind !== item.kind) return false;
+    const versions = definition.class.apiVersion;
+    return Array.isArray(versions)
+      ? versions.includes(item.jsonData.apiVersion)
+      : versions === item.jsonData.apiVersion;
+  });
+  const FormComponent = formDefinition?.form;
+
   if (!identityIsCurrent) return null;
 
   return (
@@ -258,6 +268,7 @@ function EditorActivityContent({
       errorMessage={errorMessage}
       onEditorChanged={() => setErrorMessage('')}
       onBaselineAccepted={handleBaselineAccepted}
+      renderEditForm={FormComponent ? props => <FormComponent {...props} /> : undefined}
     />
   );
 }

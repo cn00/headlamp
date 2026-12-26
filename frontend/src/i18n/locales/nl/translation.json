@@ -494,6 +494,7 @@
   "Edit": "Bewerken",
   "Invalid YAML": "Ongeldige YAML",
   "Invalid JSON": "Ongeldige JSON",
+  "The form requires the original resource as a single YAML or JSON object. Fix it in the Editor tab.": "",
   "Failed to create {{ kind }} {{ name }}.": "Kan {{ kind }} {{ name }} niet maken.",
   "Failed to create {{ kind }} {{ name }} in {{ apiVersion }}.": "Kan geen {{ kind }} {{ name }} maken in {{ apiVersion }}.",
   "Error parsing the code: {{error}}": "Fout bij het parseren van de code: {{error}}",

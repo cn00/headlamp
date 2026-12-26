@@ -22,6 +22,7 @@ import { http, HttpResponse } from 'msw';
 import { useEffect } from 'react';
 import { getTestDate } from '../../../helpers/testHelpers';
 import ConfigMap from '../../../lib/k8s/configMap';
+import Deployment from '../../../lib/k8s/deployment';
 import Pod from '../../../lib/k8s/pod';
 import { TestContext } from '../../../test';
 import { ActivitiesRenderer, Activity } from '../../activity/Activity';
@@ -54,6 +55,26 @@ const pod = new Pod(
     metadata: metadata('my-pod'),
     spec: { containers: [{ name: 'main', image: 'busybox' }], nodeName: 'node-1' },
     status: { phase: 'Running', conditions: [], containerStatuses: [], startTime: '' },
+  } as any,
+  'minikube'
+);
+
+const deployment = new Deployment(
+  {
+    apiVersion: 'apps/v1',
+    kind: 'Deployment',
+    metadata: metadata('my-deployment'),
+    spec: {
+      replicas: 2,
+      selector: { matchLabels: { app: 'example' } },
+      template: {
+        metadata: { labels: { app: 'example' }, annotations: { preserved: 'yes' } },
+        spec: {
+          containers: [{ name: 'main', image: 'busybox:1', env: [{ name: 'KEEP', value: 'yes' }] }],
+        },
+      },
+    },
+    status: { replicas: 2, availableReplicas: 2 },
   } as any,
   'minikube'
 );
@@ -121,6 +142,14 @@ export default {
           http.get('*/clusters/minikube/api/v1/namespaces/default/pods/my-pod', () =>
             HttpResponse.json(pod.jsonData)
           ),
+          http.get(
+            '*/clusters/minikube/apis/apps/v1/namespaces/default/deployments/my-deployment',
+            () => HttpResponse.json(deployment.jsonData)
+          ),
+          http.patch(
+            '*/clusters/minikube/apis/apps/v1/namespaces/default/deployments/my-deployment',
+            () => HttpResponse.json(deployment.jsonData)
+          ),
         ],
       },
     },
@@ -133,6 +162,10 @@ export const Default = Template.bind({});
 Default.args = {
   item: configMap,
 };
+
+export const DeploymentWithForm = Template.bind({});
+DeploymentWithForm.args = { item: deployment };
+DeploymentWithForm.parameters = { storyshots: { disable: true } };
 
 export const CustomStyle = Template.bind({});
 CustomStyle.args = {

@@ -506,6 +506,7 @@
   "Edit": "تعديل",
   "Invalid YAML": "YAML غير صالح",
   "Invalid JSON": "JSON غير صالح",
+  "The form requires the original resource as a single YAML or JSON object. Fix it in the Editor tab.": "",
   "Failed to create {{ kind }} {{ name }}.": "فشل إنشاء {{ kind }} {{ name }}",
   "Failed to create {{ kind }} {{ name }} in {{ apiVersion }}.": "فشل إنشاء {{ kind }} {{ name }} في {{ apiVersion }}",
   "Error parsing the code: {{error}}": "خطأ أثناء تحليل الكود: {{error}}",

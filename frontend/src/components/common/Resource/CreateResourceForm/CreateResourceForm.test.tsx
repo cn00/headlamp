@@ -18,6 +18,7 @@ import '../../../../i18n/config';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { FormSection } from './CreateResourceForm';
+import { prepareEditedResource, ResourceEditFormContext } from './ResourceEditFormContext';
 
 // Avoid pulling the lib/k8s barrel (and its circular ResourceClasses chain) into
 // the test. ContainerTextField does not use Namespace, but CreateResourceForm
@@ -31,6 +32,173 @@ const { ServicePortsTextField } = await import('./CreateResourceForm');
 const { default: CreateResourceForm } = await import('./index');
 const { default: CreatePodForm } = await import('../../../pod/CreatePodForm');
 const { default: CreateDeploymentForm } = await import('../../../deployments/CreateDeploymentForm');
+const { default: CreateServiceForm } = await import('../../../service/CreateServiceForm');
+const { default: CreateDaemonSetForm } = await import('../../../daemonset/CreateDaemonSetForm');
+const { default: CreateStatefulSetForm } = await import(
+  '../../../statefulset/CreateStatefulSetForm'
+);
+
+describe('resource forms in edit mode', () => {
+  it('does not seed defaults or change unmodeled deployment fields', () => {
+    const resource = {
+      metadata: { name: 'app', namespace: 'default' },
+      spec: {
+        selector: { matchExpressions: [{ key: 'app', operator: 'Exists' }] },
+        template: {
+          metadata: { labels: { app: 'existing' } },
+          spec: {
+            containers: [{ name: 'app', image: 'nginx', env: [{ name: 'KEEP', value: '1' }] }],
+          },
+        },
+        custom: { untouched: true },
+      },
+    };
+    const onChange = vi.fn();
+    render(
+      <ResourceEditFormContext.Provider value={{ kind: 'Deployment', baseline: resource }}>
+        <CreateDeploymentForm resource={resource} onChange={onChange} />
+      </ResourceEditFormContext.Provider>
+    );
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox', { name: 'Name' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Namespace' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Selector' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Replicas' }), {
+      target: { value: '2' },
+    });
+    expect(onChange).toHaveBeenCalledWith({
+      ...resource,
+      spec: { ...resource.spec, replicas: 2 },
+    });
+  });
+
+  it('only enables image edits for existing pod containers', () => {
+    const resource = {
+      metadata: { name: 'pod', namespace: 'default' },
+      spec: {
+        nodeName: 'node-a',
+        containers: [{ name: 'app', image: 'old', env: [{ name: 'KEEP', value: '1' }] }],
+      },
+    };
+    const onChange = vi.fn();
+    render(
+      <ResourceEditFormContext.Provider value={{ kind: 'Pod', baseline: resource }}>
+        <CreatePodForm resource={resource} onChange={onChange} />
+      </ResourceEditFormContext.Provider>
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Node Name' })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: 'Container name' })).toBeDisabled();
+    expect(screen.getByRole('spinbutton', { name: 'Container port' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add container' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Container image' }), {
+      target: { value: 'new' },
+    });
+    expect(onChange).toHaveBeenCalledWith({
+      ...resource,
+      spec: { ...resource.spec, containers: [{ ...resource.spec.containers[0], image: 'new' }] },
+    });
+  });
+
+  it('allows unchanged valid server resources that do not meet create-only requirements', () => {
+    const resource = {
+      metadata: { name: 'external', namespace: 'default' },
+      spec: { type: 'ExternalName', externalName: 'example.com' },
+    };
+    const onChange = vi.fn();
+    const onValidChange = vi.fn();
+    const renderService = (current: typeof resource) => (
+      <ResourceEditFormContext.Provider value={{ kind: 'Service', baseline: resource }}>
+        <CreateServiceForm resource={current} onChange={onChange} onValidChange={onValidChange} />
+      </ResourceEditFormContext.Provider>
+    );
+    const { rerender } = render(renderService(resource));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onValidChange).toHaveBeenLastCalledWith(true);
+    expect(screen.getByRole('combobox', { name: 'Type' })).toHaveTextContent('ExternalName');
+
+    rerender(renderService({ ...resource, spec: { ...resource.spec, type: 'ClusterIP' } }));
+    expect(onValidChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('does not remove existing service ports merely by opening the form', () => {
+    const resource = {
+      metadata: { name: 'svc', namespace: 'default' },
+      spec: { type: 'ClusterIP', ports: [{ port: 80, nodePort: 30001 }] },
+    };
+    const onChange = vi.fn();
+    render(
+      <ResourceEditFormContext.Provider value={{ kind: 'Service', baseline: resource }}>
+        <CreateServiceForm resource={resource} onChange={onChange} />
+      </ResourceEditFormContext.Provider>
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not add an empty container command when an edit field is only focused', () => {
+    const containers = [{ name: 'job', image: 'image', env: [{ name: 'KEEP', value: 'yes' }] }];
+    const onChange = vi.fn();
+    const form = (value: Record<string, any>[]) => (
+      <ResourceEditFormContext.Provider value={{ kind: 'CronJob', baseline: {} }}>
+        <ContainerTextField value={value} onChange={onChange} showCommand />
+      </ResourceEditFormContext.Provider>
+    );
+    const { rerender } = render(form(containers));
+    const command = screen.getByRole('textbox', { name: 'Container command' });
+    fireEvent.focus(command);
+    fireEvent.blur(command);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.focus(command);
+    rerender(form([{ ...containers[0], command: ['external'] }]));
+    fireEvent.blur(command);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(command).toHaveValue('["external"]');
+
+    fireEvent.focus(command);
+    fireEvent.change(command, { target: { value: 'echo hello' } });
+    fireEvent.blur(command);
+    expect(onChange).toHaveBeenCalledWith([{ ...containers[0], command: ['echo', 'hello'] }]);
+  });
+
+  it.each([
+    ['DaemonSet', CreateDaemonSetForm],
+    ['StatefulSet', CreateStatefulSetForm],
+  ] as const)('does not normalize an existing %s on form mount', (kind, Form) => {
+    const resource = {
+      metadata: { name: 'app', namespace: 'default' },
+      spec: { updateStrategy: { type: 'OnDelete', rollingUpdate: { partition: 1 } } },
+    };
+    const onChange = vi.fn();
+    render(
+      <ResourceEditFormContext.Provider value={{ kind, baseline: resource }}>
+        <Form resource={resource} onChange={onChange} />
+      </ResourceEditFormContext.Provider>
+    );
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('cleans dependent fields only when their controlling field is changed in the form', () => {
+    const previous = {
+      spec: { type: 'NodePort', ports: [{ port: 80, nodePort: 30001, name: 'web' }] },
+    };
+    const next = { spec: { ...previous.spec, type: 'ClusterIP' } };
+    expect(prepareEditedResource('Service', previous, next)).toEqual({
+      spec: { type: 'ClusterIP', ports: [{ port: 80, name: 'web' }] },
+    });
+    expect(prepareEditedResource('Service', next, next)).toBe(next);
+
+    const rolling = { spec: { updateStrategy: { type: 'RollingUpdate', rollingUpdate: {} } } };
+    const onDelete = {
+      spec: { updateStrategy: { ...rolling.spec.updateStrategy, type: 'OnDelete' } },
+    };
+    expect(prepareEditedResource('DaemonSet', rolling, onDelete)).toEqual({
+      spec: { updateStrategy: { type: 'OnDelete' } },
+    });
+    expect(prepareEditedResource('DaemonSet', onDelete, onDelete)).toBe(onDelete);
+  });
+});
 
 describe('Container port validation feedback', () => {
   it.each([

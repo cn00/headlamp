@@ -21,6 +21,7 @@ import { KubeObject } from '../../../lib/k8s/KubeObject';
 import { IDENTITY_RESET_EVENT, resetAccessibleNamespaces } from '../../../lib/queryClient';
 import store from '../../../redux/stores/store';
 import { TestContext } from '../../../test';
+import { RESOURCE_DEFINITIONS } from './CreateButton';
 import EditButton from './EditButton';
 
 const mockEnqueueSnackbar = vi.fn();
@@ -32,6 +33,7 @@ const mockActivityUpdate = vi.fn();
 
 let authProps: any = {};
 let mockWatchedItem: any = null;
+let mockEditorProps: any = null;
 
 vi.mock('notistack', async importOriginal => {
   const actual = (await importOriginal()) as Record<string, any>;
@@ -81,6 +83,7 @@ vi.mock('./ViewButton', () => ({
 
 vi.mock('./EditorDialog', () => ({
   default: (props: any) => {
+    mockEditorProps = props;
     return (
       <div data-testid="editor-dialog">
         <span data-testid="editor-rv">{props.item?.metadata?.resourceVersion}</span>
@@ -287,6 +290,7 @@ describe('EditButton', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockWatchedItem = null;
+    mockEditorProps = null;
     authProps = {};
     mockDispatch = vi.spyOn(store, 'dispatch').mockImplementation((action: any) => action);
   });
@@ -296,6 +300,36 @@ describe('EditButton', () => {
     consoleSpy?.mockRestore();
     consoleSpy = undefined;
   });
+
+  const formCases: Array<[string, string, boolean]> = [
+    ...Object.entries(RESOURCE_DEFINITIONS).flatMap(([kind, definition]) => {
+      const versions = definition.class.apiVersion;
+      return (Array.isArray(versions) ? versions : [versions]).map(
+        version => [kind, version, true] as [string, string, boolean]
+      );
+    }),
+    ['Deployment', 'custom.example/v1', false],
+    ['ConfigMap', 'v1', false],
+  ];
+
+  it.each(formCases)(
+    'offers an edit form only for supported %s (%s)',
+    async (kind, apiVersion, supported) => {
+      const item = makeItem('10', { apiVersion });
+      item.kind = kind;
+      item.jsonData = { kind, apiVersion };
+      mockFetchLatestKubeObject.mockResolvedValue(item);
+      render(
+        <TestContext>
+          <EditButton item={item} />
+        </TestContext>
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      await waitFor(() => expect(mockActivityLaunch).toHaveBeenCalledOnce());
+      render(<TestContext>{mockActivityLaunch.mock.calls[0][0].content}</TestContext>);
+      expect(typeof mockEditorProps.renderEditForm === 'function').toBe(supported);
+    }
+  );
 
   it('switches to ViewButton when unauthorized or on auth error', () => {
     const item = makeItem();

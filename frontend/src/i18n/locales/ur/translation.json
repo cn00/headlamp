@@ -494,6 +494,7 @@
   "Edit": "ترمیم کریں",
   "Invalid YAML": "غلط YAML",
   "Invalid JSON": "غلط JSON",
+  "The form requires the original resource as a single YAML or JSON object. Fix it in the Editor tab.": "",
   "Failed to create {{ kind }} {{ name }}.": "{{ kind }} {{ name }} بنانے میں ناکامی",
   "Failed to create {{ kind }} {{ name }} in {{ apiVersion }}.": "{{ apiVersion }} میں {{ kind }} {{ name }} بنانے میں ناکامی",
   "Error parsing the code: {{error}}": "کوڈ پارس کرنے میں خرابی: {{error}}",

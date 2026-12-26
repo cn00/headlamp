@@ -494,6 +494,7 @@
   "Edit": "Redigera",
   "Invalid YAML": "Ogiltig YAML",
   "Invalid JSON": "Ogiltig JSON",
+  "The form requires the original resource as a single YAML or JSON object. Fix it in the Editor tab.": "",
   "Failed to create {{ kind }} {{ name }}.": "Det gick inte att skapa: {{ kind }} {{ name }}.",
   "Failed to create {{ kind }} {{ name }} in {{ apiVersion }}.": "Det gick inte att skapa {{ kind }} {{ name }} i {{ apiVersion }}.",
   "Error parsing the code: {{error}}": "Fel vid parsning av koden: {{error}}",

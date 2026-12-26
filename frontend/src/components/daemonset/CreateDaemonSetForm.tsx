@@ -25,6 +25,7 @@ import CreateResourceForm, {
   PodLabelsEditor,
   useSelectorPodTemplate,
 } from '../common/Resource/CreateResourceForm';
+import { ResourceEditFormContext } from '../common/Resource/CreateResourceForm/ResourceEditFormContext';
 
 export type DaemonSetDraft = RecursivePartial<KubeDaemonSet>;
 
@@ -38,6 +39,7 @@ export default function CreateDaemonSetForm(props: CreateDaemonSetFormProps) {
   const { resource, onChange, onValidChange } = props;
 
   const { t } = useTranslation(['translation', 'glossary']);
+  const edit = React.useContext(ResourceEditFormContext);
 
   const normalizedResource: DaemonSetDraft = React.useMemo(() => resource ?? {}, [resource]);
 
@@ -51,6 +53,7 @@ export default function CreateDaemonSetForm(props: CreateDaemonSetFormProps) {
 
   // Clear rollingUpdate config when strategy is switched to OnDelete.
   React.useEffect(() => {
+    if (edit) return;
     if (
       updateStrategyType === 'OnDelete' &&
       normalizedResource?.spec?.updateStrategy?.rollingUpdate
@@ -59,7 +62,7 @@ export default function CreateDaemonSetForm(props: CreateDaemonSetFormProps) {
       delete updated.spec!.updateStrategy!.rollingUpdate;
       onChange(updated);
     }
-  }, [updateStrategyType, normalizedResource, onChange]);
+  }, [updateStrategyType, normalizedResource, onChange, edit]);
 
   const sections: FormSection[] = [
     metadataSection(t),

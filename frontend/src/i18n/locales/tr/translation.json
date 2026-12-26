@@ -494,6 +494,7 @@
   "Edit": "Düzenle",
   "Invalid YAML": "YAML geçersiz",
   "Invalid JSON": "JSON geçersiz",
+  "The form requires the original resource as a single YAML or JSON object. Fix it in the Editor tab.": "",
   "Failed to create {{ kind }} {{ name }}.": "{{ kind }} {{ name }} oluşturulamadı.",
   "Failed to create {{ kind }} {{ name }} in {{ apiVersion }}.": "{{ apiVersion }} sürümünde {{ kind }} {{ name }} oluşturulamadı.",
   "Error parsing the code: {{error}}": "Kod ayrıştırılırken hata oluştu: {{error}}",

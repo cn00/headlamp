@@ -497,6 +497,7 @@
   "Edit": "Éditer",
   "Invalid YAML": "YAML non valide",
   "Invalid JSON": "JSON non valide",
+  "The form requires the original resource as a single YAML or JSON object. Fix it in the Editor tab.": "",
   "Failed to create {{ kind }} {{ name }}.": "Échec de la création de {{ kind }} {{ name }}.",
   "Failed to create {{ kind }} {{ name }} in {{ apiVersion }}.": "Échec de la création de {{ kind }} {{ name }} dans {{ apiVersion }}.",
   "Error parsing the code: {{error}}": "Erreur lors de l'analyse du code : {{error}}",

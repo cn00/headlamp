@@ -491,6 +491,7 @@
   "Edit": "편집",
   "Invalid YAML": "잘못된 YAML",
   "Invalid JSON": "잘못된 JSON",
+  "The form requires the original resource as a single YAML or JSON object. Fix it in the Editor tab.": "",
   "Failed to create {{ kind }} {{ name }}.": "{{ kind }} {{ name }} 생성 실패.",
   "Failed to create {{ kind }} {{ name }} in {{ apiVersion }}.": "{{ apiVersion }}에서 {{ kind }} {{ name }} 생성 실패.",
   "Error parsing the code: {{error}}": "코드 구문 분석 오류: {{error}}",
