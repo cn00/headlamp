@@ -64,9 +64,35 @@ export interface TabsProps {
  */
 export default function Tabs(props: TabsProps) {
   const { tabs, tabProps = {}, defaultIndex = 0, onTabChanged = null, ariaLabel } = props;
+  const { onWheel: tabPropsOnWheel, ...restTabProps } = tabProps;
   const [tabIndex, setTabIndex] = React.useState<number | null | false>(
     typeof defaultIndex === 'number' ? Math.max(defaultIndex, 0) : false
   );
+
+  function handleWheel(event: React.WheelEvent<HTMLDivElement>) {
+    tabPropsOnWheel?.(event);
+    if (event.defaultPrevented) return;
+
+    const scroller = event.currentTarget.querySelector<HTMLElement>('.MuiTabs-scroller');
+    if (!scroller) return;
+
+    const delta = event.deltaY !== 0 ? event.deltaY : event.deltaX;
+    if (delta === 0) return;
+
+    const canScrollLeft = scroller.scrollWidth > scroller.clientWidth;
+    if (!canScrollLeft) return;
+
+    const maxScrollLeft = scroller.scrollWidth - scroller.clientWidth;
+    const nextScrollLeft = Math.min(
+      Math.max(scroller.scrollLeft + delta, 0),
+      Math.max(maxScrollLeft, 0)
+    );
+    if (nextScrollLeft === scroller.scrollLeft) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    scroller.scrollLeft = nextScrollLeft;
+  }
 
   /**
    * Handles tab change events.
@@ -106,7 +132,8 @@ export default function Tabs(props: TabsProps) {
         centered={false}
         scrollButtons="auto"
         sx={props.sx}
-        {...tabProps}
+        onWheel={handleWheel}
+        {...restTabProps}
       >
         {tabs.map(({ label }, i) => (
           <MuiTab

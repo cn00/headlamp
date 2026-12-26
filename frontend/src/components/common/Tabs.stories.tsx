@@ -56,3 +56,12 @@ StartingTab.args = {
   ],
   ariaLabel: 'Starting Tabs',
 };
+
+export const OverflowTabs = Template.bind({});
+OverflowTabs.args = {
+  ariaLabel: 'Overflow Tabs',
+  tabs: Array.from({ length: 12 }, (_, index) => ({
+    label: `Tab ${index + 1}`,
+    component: <p>{`Content ${index + 1}`}</p>,
+  })),
+};

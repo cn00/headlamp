@@ -68,6 +68,23 @@ test('shows filtered and total row counts', async ({ page }) => {
   await expect(count).toHaveText('Count: 1 / 50');
 });
 
+test('scrolls navigation tabs horizontally with a vertical mouse wheel', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 300 });
+  await page.goto('/iframe.html?id=tabs--overflow-tabs&viewMode=story');
+
+  const scroller = page.locator('.MuiTabs-scroller');
+  await expect(scroller).toBeVisible();
+  await expect
+    .poll(() => scroller.evaluate(element => element.scrollWidth > element.clientWidth))
+    .toBe(true);
+
+  const box = await scroller.boundingBox();
+  expect(box).not.toBeNull();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => scroller.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+});
+
 test('virtualizes a large table with variable-height rows', async ({ page }) => {
   await page.goto('/iframe.html?id=table--virtualized-variable-height&viewMode=story');
   const table = page.locator('#storybook-root table');

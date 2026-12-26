@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TestContext } from '../../test';
 import Tabs, { TabPanel } from './Tabs';
@@ -166,5 +166,33 @@ describe('Tabs', () => {
 
     expect(panel1).toHaveAttribute('tabindex', '-1');
     expect(panel2).toHaveAttribute('tabindex', '0');
+  });
+
+  it('converts a vertical wheel gesture into horizontal tab scrolling', () => {
+    const manyTabs = Array.from({ length: 12 }, (_, index) => ({
+      label: `Tab ${index + 1}`,
+      component: <div>Content {index + 1}</div>,
+    }));
+    render(
+      <TestContext>
+        <Tabs tabs={manyTabs} ariaLabel="Scrollable Tabs" />
+      </TestContext>
+    );
+
+    const tablist = screen.getByRole('tablist', { name: 'Scrollable Tabs' });
+    const scroller = tablist.closest('.MuiTabs-scroller') as HTMLElement;
+    Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 1200 });
+    Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 400 });
+    scroller.scrollLeft = 0;
+
+    fireEvent.wheel(tablist, { deltaY: 150, cancelable: true });
+    expect(scroller.scrollLeft).toBe(150);
+
+    fireEvent.wheel(tablist, { deltaY: -50, cancelable: true });
+    expect(scroller.scrollLeft).toBe(100);
+
+    scroller.scrollLeft = 800;
+    fireEvent.wheel(tablist, { deltaY: 150, cancelable: true });
+    expect(scroller.scrollLeft).toBe(800);
   });
 });
