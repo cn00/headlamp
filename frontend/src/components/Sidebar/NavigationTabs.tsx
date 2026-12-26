@@ -65,7 +65,10 @@ export default function NavigationTabs() {
     if (rootSelectedItem?.name === 'workloads' && tabs[0]?.name === 'workloads') {
       const overviewIndex = tabs.findIndex(tab => tab.name === 'workloadDashboard' && !tab.hide);
       if (overviewIndex > 0) {
-        [tabs[0], tabs[overviewIndex]] = [tabs[overviewIndex], tabs[0]];
+        const workloadsTab = { ...tabs[0], subList: [], url: '/workloads' };
+        const overviewTab = { ...tabs[overviewIndex], subList: [], url: '/workloads/dashboard' };
+        tabs[0] = overviewTab;
+        tabs[overviewIndex] = workloadsTab;
       }
     }
 

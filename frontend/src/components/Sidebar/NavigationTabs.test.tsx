@@ -138,9 +138,15 @@ describe('NavigationTabs', () => {
   const workloads = {
     name: 'workloads',
     label: 'Workloads',
-    url: '/workloads',
+    url: '/workloads/dashboard',
+    useClusterURL: true,
     subList: [
-      { name: 'workloadDashboard', label: 'Overview', url: '/workloads/dashboard' },
+      {
+        name: 'workloadDashboard',
+        label: 'Overview',
+        url: '/workloads/dashboard',
+        useClusterURL: true,
+      },
       { name: 'Pods', label: 'Pods', url: '/pods' },
       { name: 'Deployments', label: 'Deployments', url: '/deployments' },
     ],

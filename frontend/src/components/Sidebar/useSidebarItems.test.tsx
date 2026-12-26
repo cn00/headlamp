@@ -147,6 +147,36 @@ describe('useSidebarItems', () => {
     }
   });
 
+  it('uses Overview as the Workloads sidebar destination', () => {
+    const store = mockStore({}, []);
+    const { result } = renderHook(() => useSidebarItems(), {
+      wrapper: wrapper(store),
+    });
+
+    const workloads = result.current.find(item => item.name === 'workloads');
+    expect(workloads?.url).toBe('/workloads/dashboard');
+    expect(workloads?.useClusterURL).toBe(true);
+    expect(workloads?.subList?.find(item => item.name === 'workloadDashboard')?.url).toBe(
+      '/workloads/dashboard'
+    );
+    expect(workloads?.subList?.find(item => item.name === 'workloadDashboard')?.useClusterURL).toBe(
+      true
+    );
+  });
+
+  it('makes Workloads open on Overview and keeps the list tab separate', () => {
+    const store = mockStore({}, []);
+    const { result } = renderHook(() => useSidebarItems(), {
+      wrapper: wrapper(store),
+    });
+
+    const workloads = result.current.find(item => item.name === 'workloads');
+    expect(workloads?.url).toBe('/workloads/dashboard');
+    expect(workloads?.subList?.find(item => item.name === 'workloadDashboard')?.url).toBe(
+      '/workloads/dashboard'
+    );
+  });
+
   it.each([
     { label: 'neither route kind', kinds: [], tcpVisible: false, udpVisible: false },
     {
@@ -508,21 +538,21 @@ describe('useSidebarItems', () => {
     expect(item?.subtitle).toBeDefined();
   });
 
-  it.each([
-    { selectedClusters: ['cluster-a'] },
-    { selectedClusters: ['cluster-a', 'cluster-b'] },
-  ])('does not show details for $selectedClusters below the cluster menu', ({ selectedClusters }) => {
-    vi.mocked(useSelectedClusters).mockReturnValue(selectedClusters);
-    const store = mockStore({}, []);
+  it.each([{ selectedClusters: ['cluster-a'] }, { selectedClusters: ['cluster-a', 'cluster-b'] }])(
+    'does not show details for $selectedClusters below the cluster menu',
+    ({ selectedClusters }) => {
+      vi.mocked(useSelectedClusters).mockReturnValue(selectedClusters);
+      const store = mockStore({}, []);
 
-    const { result } = renderHook(() => useSidebarItems(), {
-      wrapper: wrapper(store),
-    });
+      const { result } = renderHook(() => useSidebarItems(), {
+        wrapper: wrapper(store),
+      });
 
-    const clusterItem = result.current.find(it => it.name === 'cluster');
-    expect(clusterItem).toBeDefined();
-    expect(clusterItem?.subtitle).toBeUndefined();
-  });
+      const clusterItem = result.current.find(it => it.name === 'cluster');
+      expect(clusterItem).toBeDefined();
+      expect(clusterItem?.subtitle).toBeUndefined();
+    }
+  );
 
   it('should apply customHomeSidebarFilters to the HOME sidebar', () => {
     const homeFilters = [

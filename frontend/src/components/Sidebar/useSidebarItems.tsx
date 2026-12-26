@@ -236,18 +236,22 @@ export const useSidebarItems = (sidebarName: string = DefaultSidebars.IN_CLUSTER
         name: 'workloads',
         label: t('glossary|Workloads'),
         icon: 'mdi:circle-slice-2',
+        url: '/workloads/dashboard',
+        useClusterURL: true,
         subList: [
           {
             name: 'workloadDashboard',
             label: t('translation|Overview'),
-          },
-          {
-            name: 'Pods',
-            label: t('glossary|Pods'),
+            url: '/workloads/dashboard',
+            useClusterURL: true,
           },
           {
             name: 'Deployments',
             label: t('glossary|Deployments'),
+          },
+          {
+            name: 'Pods',
+            label: t('glossary|Pods'),
           },
           {
             name: 'StatefulSets',
