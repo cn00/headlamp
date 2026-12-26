@@ -191,3 +191,17 @@ test('compact cluster search stays usable in the mobile menu', async ({ page }) 
   await search.press('Enter');
   await expect(list).not.toBeVisible();
 });
+
+test('cluster selector popover is above split activities', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto('/iframe.html?id=app-layout--multi-cluster&viewMode=story');
+  const trigger = page.getByRole('button', { name: /minikube.*production/i });
+  await trigger.click();
+  const list = page.getByRole('listbox', { name: 'Choose cluster' });
+  await expect(list).toBeVisible();
+  const popoverZIndex = await list.evaluate(element => {
+    const popover = element.closest('.MuiPopover-root') ?? element.closest('[role="presentation"]');
+    return popover ? Number(getComputedStyle(popover).zIndex) : 0;
+  });
+  expect(popoverZIndex).toBeGreaterThanOrEqual(1400);
+});

@@ -326,7 +326,10 @@ function ClusterChooserPopup(props: ChooserPopupPros) {
       aria-labelledby={inlineSearch ? undefined : 'chooser-dialog-title'}
       aria-busy={clusters === null}
       PaperProps={showInlineSearch ? { sx: { overflow: 'visible' } } : undefined}
-      sx={showInlineSearch ? undefined : { marginTop: '-5px' }}
+      sx={theme => ({
+        zIndex: theme.zIndex.modal + 100,
+        ...(showInlineSearch ? {} : { marginTop: '-5px' }),
+      })}
       {...otherProps}
     >
       <Box p={2} pb={1}>

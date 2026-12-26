@@ -99,7 +99,15 @@ export function PureNamespacesAutocomplete({
       // We reverse the namespaces so the last chosen appear as the first in the label. This
       // is useful since the label is ellipsized and this we get to see it change.
       value={selectedNamespaces}
-      slotProps={{ popper: { placement: 'bottom-start', sx: { minWidth: '15rem' } } }}
+      slotProps={{
+        popper: {
+          placement: 'bottom-start',
+          sx: theme => ({
+            minWidth: '15rem',
+            zIndex: theme.zIndex.modal + 100,
+          }),
+        },
+      }}
       sx={{
         width: isOpen ? '15rem' : selectedNamespaces.length > 0 ? 'max-content' : '17ch',
         borderRadius: 1,

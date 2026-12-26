@@ -78,10 +78,10 @@ beforeEach(() => {
   );
 });
 
-it('shows the resource name and provider in the top chooser', () => {
+it('shows only the resource name in the compact top chooser', () => {
   render(<ClusterChooser cluster={clusters[0].name} clickHandler={() => {}} />, { wrapper });
   expect(screen.getByText('production')).toBeInTheDocument();
-  expect(screen.getByText('Cluster Inventory API · team-a · oidc')).toBeInTheDocument();
+  expect(screen.queryByText('Cluster Inventory API · team-a · oidc')).not.toBeInTheDocument();
 });
 
 it('shows only the names of selected clusters whose names differ', () => {
@@ -138,7 +138,7 @@ it('shares the index between consumers and retains it when unrelated settings ch
   expect(first.getLabel(clusters[0].name)).toBe(first.getLabel(clusters[0]));
 });
 
-it('updates translated summaries when the provider language changes', async () => {
+it('updates translated names when the provider language changes', async () => {
   const instance = createInstance();
   await instance.init({
     lng: 'en',
@@ -160,9 +160,10 @@ it('updates translated summaries when the provider language changes', async () =
     </I18nextProvider>,
     { wrapper }
   );
-  expect(screen.getByText('Plugin · team-a · oidc')).toBeInTheDocument();
+  expect(screen.getByText('production')).toBeInTheDocument();
+  expect(screen.queryByText('Plugin · team-a · oidc')).not.toBeInTheDocument();
   await act(() => instance.changeLanguage('zh'));
-  expect(screen.getByText('插件 · team-a · oidc')).toBeInTheDocument();
+  expect(screen.getByText('production')).toBeInTheDocument();
   expect(store.getState().config.clusters?.['opaque-oidc']?.name).toBe('opaque-oidc');
   expect(store.getState().config.clusterSources?.[0].label).toBe('Plugin');
 });

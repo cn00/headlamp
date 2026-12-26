@@ -157,6 +157,20 @@ test('keeps a split activity above the sticky list toolbar', async ({ page }) =>
     return { overlaps: true, drawerOnTop: surface.contains(front) };
   });
   expect(overlap).toEqual({ overlaps: true, drawerOnTop: true });
+  const namespaceSelector = page.getByRole('combobox', { name: 'Namespaces' });
+  await namespaceSelector.click();
+  const namespaceList = page.getByRole('listbox').last();
+  await expect(namespaceList).toBeVisible();
+  const namespaceZIndex = await namespaceList.evaluate(element => {
+    const popper = element.closest('.MuiPopper-root');
+    return popper ? Number(getComputedStyle(popper).zIndex) : 0;
+  });
+  const activityZIndex = await drawer.evaluate(element => {
+    const surface = element.querySelector(':scope > div');
+    return surface ? Number(getComputedStyle(surface).zIndex) : 0;
+  });
+  expect(namespaceZIndex).toBeGreaterThan(activityZIndex);
+  await page.keyboard.press('Escape');
   const activityZ = await drawer.evaluate(element => {
     const surface = element.querySelector(':scope > div');
     return surface ? getComputedStyle(surface).zIndex : null;
