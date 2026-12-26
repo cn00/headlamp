@@ -1353,7 +1353,10 @@ export default function Table<RowItem extends Record<string, any>>({
             ? {
                 position: 'sticky',
                 top: navigationHeight,
-                zIndex: theme.zIndex.appBar - 3,
+                // Activity panels are siblings of the scrollable main area. Keep
+                // sticky table controls inside the main stacking context so an
+                // open drawer/activity remains above them.
+                zIndex: 1,
                 backgroundColor: theme.palette.background.default,
               }
             : undefined

@@ -760,6 +760,33 @@ describe('PodListRenderer status column', () => {
     expect(status.getValue(pod)).toContain('OOMKilled');
   });
 
+  it('keeps Pod status visible as a compact label in narrow owned-Pod tables', () => {
+    const pod = makeStatusPod('web', { reason: 'Running', ready: 'True' });
+
+    render(<PodListRenderer pods={[pod]} metrics={null} hideCreateButton />);
+    const status = listViewProps.current.columns.find((column: any) => column.id === 'status');
+
+    expect(status.responsivePriority).toBe(10);
+  });
+
+  it('keeps Pod status visible as a compact label in narrow owned-Pod tables', () => {
+    const pod = makeStatusPod('web', { reason: 'Running', ready: 'True' });
+
+    render(<PodListRenderer pods={[pod]} metrics={null} hideCreateButton />);
+    const status = listViewProps.current.columns.find((column: any) => column.id === 'status');
+
+    expect(status.responsivePriority).toBe(10);
+  });
+
+  it('keeps Pod status visible as a compact label in narrow owned-Pod tables', () => {
+    const pod = makeStatusPod('web', { reason: 'Running', ready: 'True' });
+
+    render(<PodListRenderer pods={[pod]} metrics={null} hideCreateButton />);
+    const status = listViewProps.current.columns.find((column: any) => column.id === 'status');
+
+    expect(status.responsivePriority).toBe(10);
+  });
+
   it('exposes clean human-readable status values via getUniqueValues without eager filterSelectOptions', () => {
     const readyPod = makeStatusPod('ready', { reason: 'Running', ready: 'True' });
     const notReadyPod = makeStatusPod('not-ready', { reason: 'Running', ready: 'False' });

@@ -157,6 +157,11 @@ test('keeps a split activity above the sticky list toolbar', async ({ page }) =>
     return { overlaps: true, drawerOnTop: surface.contains(front) };
   });
   expect(overlap).toEqual({ overlaps: true, drawerOnTop: true });
+  const activityZ = await drawer.evaluate(element => {
+    const surface = element.querySelector(':scope > div');
+    return surface ? getComputedStyle(surface).zIndex : null;
+  });
+  expect(Number(activityZ)).toBeGreaterThanOrEqual(1300);
 
   const close = drawer.getByRole('button', { name: 'Close', exact: true });
   await expect(close).toBeVisible();

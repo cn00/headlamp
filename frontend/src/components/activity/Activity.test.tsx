@@ -564,6 +564,22 @@ describe('Activity title bar', () => {
 
     expect(screen.getByRole('complementary').firstElementChild).toHaveStyle(expectedStyle);
   });
+
+  it('renders split activities above page-sticky controls', () => {
+    renderActivity({ id: 'a', location: 'split-right' });
+
+    expect(screen.getByRole('complementary').firstElementChild).toHaveStyle({
+      zIndex: '1300',
+    });
+  });
+
+  it('renders split activities above main sticky controls', () => {
+    renderActivity({ id: 'a', location: 'split-right' });
+
+    expect(screen.getByRole('complementary').firstElementChild).toHaveStyle({
+      zIndex: '1300',
+    });
+  });
 });
 
 describe('Activity taskbar', () => {

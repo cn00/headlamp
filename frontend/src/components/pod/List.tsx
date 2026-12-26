@@ -483,6 +483,7 @@ export function PodListRenderer(props: PodListProps) {
         {
           id: 'status',
           gridTemplate: 'min-content',
+          responsivePriority: 10,
           filterVariant: 'multi-select',
           getUniqueValues: pod => getPodStatusFilterValues(pod),
           filterFn: (row, _id, filterValue) => {

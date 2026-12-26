@@ -733,6 +733,28 @@ describe('page-sticky table header', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps page-sticky controls below sibling activity windows', () => {
+    renderTable({
+      stickyPageHeader: true,
+      columns: [{ id: 'name', header: 'Name', accessorKey: 'name' }],
+    });
+
+    const toolbar = screen.getByTestId('top-toolbar').parentElement;
+    expect(toolbar).not.toBeNull();
+    expect(getComputedStyle(toolbar!).zIndex).toBe('1');
+  });
+
+  it('keeps the page toolbar below sibling activity windows', () => {
+    renderTable({
+      stickyPageHeader: true,
+      columns: [{ id: 'name', header: 'Name', accessorKey: 'name' }],
+    });
+
+    const toolbar = screen.getByTestId('top-toolbar').parentElement;
+    expect(toolbar).not.toBeNull();
+    expect(getComputedStyle(toolbar!).zIndex).toBe('1');
+  });
+
   it('scrolls the table horizontally when explicitly shown columns do not fit', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(150);
     renderTable({

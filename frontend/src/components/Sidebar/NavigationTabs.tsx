@@ -162,7 +162,7 @@ export default function NavigationTabs() {
         position: 'sticky',
         top: 0,
         transform: 'translateX(var(--headlamp-main-scroll-left, 0px))',
-        zIndex: theme.zIndex.appBar - 2,
+        zIndex: 1,
         backgroundColor: theme.palette.background.default,
       })}
     >

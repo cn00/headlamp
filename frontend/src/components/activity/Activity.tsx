@@ -1165,7 +1165,7 @@ export const ActivitiesRenderer = React.memo(function ActivitiesRenderer() {
         <SingleActivityRenderer
           key={it.id}
           activity={it}
-          zIndex={4 + history.indexOf(it.id)}
+          zIndex={1300 + history.indexOf(it.id)}
           index={i}
           isOverview={isOverview}
           onClick={() => {

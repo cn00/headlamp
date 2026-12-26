@@ -102,6 +102,11 @@ export type ResourceTableColumn<RowItem> = {
    * "min-content"
    */
   gridTemplate?: string | number;
+  /**
+   * Relative importance for responsive column hiding. Lower priority columns
+   * are hidden first. Explicitly shown columns are never hidden.
+   */
+  responsivePriority?: number;
   /** Options for the select filter */
   filterSelectOptions?: TableColumn<any>['filterSelectOptions'];
   /** Custom faceted unique-value extractor for select / multi-select column filters */
@@ -538,6 +543,7 @@ function ResourceTableContent<RowItem extends KubeObject>(props: ResourceTablePr
               sx: { ...(column.cellProps?.sx ?? {}), width: 'unset', minWidth: 'unset' },
             },
             gridTemplate: column.gridTemplate ?? 1,
+            responsivePriority: column.responsivePriority,
             filterSelectOptions: column.filterSelectOptions,
             ...(column.getUniqueValues ? { getUniqueValues: column.getUniqueValues } : {}),
             ...(column.filterFn ? { filterFn: column.filterFn } : {}),

@@ -92,6 +92,7 @@ describe('NavigationTabs', () => {
     expect(screen.getByRole('navigation', { name: 'Main Navigation' })).toHaveStyle({
       position: 'sticky',
       top: '0px',
+      zIndex: '1',
     });
 
     // Services should be rendered as a tab
