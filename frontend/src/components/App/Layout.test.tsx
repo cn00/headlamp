@@ -118,10 +118,14 @@ vi.mock('./AllowedNamespacesSelectorGate', () => ({
 }));
 vi.mock('./ResourceShortcuts', () => ({ default: () => null }));
 vi.mock('./Settings/ShortcutsSettings', () => ({ default: () => null }));
-vi.mock('../activity/Activity', () => ({ ActivitiesRenderer: () => null }));
+vi.mock('../activity/Activity', () => ({
+  ActivitiesRenderer: () => <div data-testid="activities" />,
+}));
 vi.mock('../common/ActionsNotifier', () => ({ default: () => null }));
 vi.mock('../common/AlertNotification', () => ({ default: () => null }));
-vi.mock('../common/Resource/DetailsDrawer', () => ({ default: () => null }));
+vi.mock('../common/Resource/DetailsDrawer', () => ({
+  default: () => <div data-testid="details-drawer" />,
+}));
 vi.mock('../common', () => ({
   ErrorPage: () => <div data-testid="error-page" />,
   Loader: ({ title }: { title: string }) => <div data-testid="loader">{title}</div>,
@@ -313,6 +317,15 @@ describe('Layout rendering, config merging, and theme handling', () => {
   it('renders Layout when plugins are loaded and theme config is ready', () => {
     const { getByTestId } = renderLayout();
     expect(getByTestId('route-switcher')).toBeTruthy();
+  });
+
+  it('isolates activity windows and the details drawer below portaled dialogs', () => {
+    const { getByRole, getByTestId } = renderLayout();
+    const grid = getByRole('main').parentElement;
+
+    expect(grid).toHaveStyle({ isolation: 'isolate' });
+    expect(grid).toContainElement(getByTestId('activities'));
+    expect(grid).toContainElement(getByTestId('details-drawer'));
   });
 
   it('tracks horizontal page scrolling for the pinned navigation and toolbar', () => {

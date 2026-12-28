@@ -328,6 +328,7 @@ export default function Layout({}: LayoutProps) {
               overflow: 'hidden',
               flexGrow: 1,
               position: 'relative',
+              isolation: 'isolate',
               gridTemplateRows: '1fr min-content',
               gridTemplateColumns: 'min-content 1fr',
             }}
